@@ -75,6 +75,7 @@ export default function BookingForm() {
 
   if (loadErr && !cfg) return <div className="bk"><div className="in"><p className="err">{loadErr}</p></div></div>;
   if (!cfg || !b) return <div className="bk"><div className="in"><p>Loading…</p></div></div>;
+  const logo = <img src={cfg.branding.logoUrl ?? "https://static.wixstatic.com/media/5683bb_58aec1d4799b4699a0c73582623a34e7~mv2.png/v1/fit/w_460,h_130,al_c,q_85/angelland-logo.png"} alt={cfg.name} width={230} height={65} style={{ maxWidth: "70%", height: "auto" }} />;
   const c = cfg.contact, phoneHref = `tel:+1${c.phone.replace(/\D/g, "")}`;
   const sendTxt = `Continue to pay the ${usd(b.depositCents)} deposit by card (${b.cardFeePercent}% booking fee applies)`;
 
@@ -146,7 +147,7 @@ export default function BookingForm() {
       <div className="in">
         <div style={{ textAlign: "center", margin: "4px 0 10px" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cfg.branding.logoUrl ?? "https://static.wixstatic.com/media/5683bb_58aec1d4799b4699a0c73582623a34e7~mv2.png/v1/fit/w_460,h_130,al_c,q_85/angelland-logo.png"} alt={cfg.name} width={230} height={65} style={{ maxWidth: "70%", height: "auto" }} />
+          {cfg.contact.homeUrl ? <a href={cfg.contact.homeUrl} title={`${cfg.name} home page`}>{logo}</a> : logo}
         </div>
         <h1>{cfg.name.replace(/^Angel Land\s+/, "")} - Birthday Party <span>Reservation</span> Form</h1>
         {cfg.test && <div className="test"><b>TEST MODE.</b> Payments use Stripe test cards (no real money). Everything goes to the test Google account (its calendar and e-mail), not the real party calendar or customers.</div>}

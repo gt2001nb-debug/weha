@@ -12,6 +12,7 @@ const settings = StoreSettings.parse({
     phone: "(860) 606-0990",
     phoneCanText: false,
     email: "weha@angellandstc.com",
+    homeUrl: "https://www.angellandstc.com/west-hartford-home",
   },
   branding: {
     colors: { primary: "#E8599F", text: "#31306D", header: "#FFD84D", background: "#FFFDF6" },

@@ -10,6 +10,7 @@ export const StoreSettings = z.object({
     phone: z.string(),
     phoneCanText: z.boolean(),
     email: z.string(),
+    homeUrl: z.string().url().optional(), // store website home page (logo link)
   }),
   branding: z.object({
     logoUrl: z.string().optional(),
