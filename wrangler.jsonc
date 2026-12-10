@@ -12,6 +12,10 @@
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "weha-files" }],
   "observability": { "enabled": true },
   "triggers": { "crons": ["7 * * * *"] },
+  // westhartford.angellandstc.com = Cloudflare for SaaS custom hostname on zone apexfunpark.com
+  // (Wix DNS: CNAME westhartford -> weha.apexfunpark.com). Keep workers.dev for testing.
+  "workers_dev": true,
+  "routes": [{ "pattern": "westhartford.angellandstc.com/*", "zone_name": "apexfunpark.com" }],
   "vars": {
     "DEFAULT_STORE": "weha",
     // Public id of the Google login client (not a secret; it appears in Google sign-in links).
