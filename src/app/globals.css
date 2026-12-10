@@ -1,0 +1,41 @@
+@font-face { font-family: "Fredoka"; font-weight: 500; font-display: swap; src: url("/fonts/Fredoka-500.woff2") format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("/fonts/Fredoka-600.woff2") format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 700; font-display: swap; src: url("/fonts/Fredoka-700.woff2") format("woff2"); }
+
+/* Defaults; each store's colors and fonts are applied on top from its settings. */
+:root {
+  --c-primary: #e8599f;
+  --c-text: #31306d;
+  --c-header: #ffd84d;
+  --c-bg: #fffdf6;
+  --f-heading: "Fredoka", system-ui, sans-serif;
+  --f-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--c-bg); color: var(--c-text); font-family: var(--f-body); -webkit-font-smoothing: antialiased; }
+a { color: var(--c-primary); }
+
+.hdr { background: var(--c-header); padding: 22px 16px 18px; text-align: center; }
+.hdr h1 { font-family: var(--f-heading); font-weight: 700; margin: 0; font-size: clamp(26px, 5vw, 40px); }
+.hdr p { margin: 6px 0 0; font-size: 16px; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 20px 14px 40px; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.card { background: #fff; border: 0; padding: 0; border-radius: 12px; overflow: hidden; cursor: zoom-in;
+  box-shadow: 0 1px 4px rgba(49, 48, 109, .15); text-align: center; font: inherit; color: inherit; }
+.card img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #eeedf7; }
+.card span { display: block; padding: 8px 6px 10px; font-family: var(--f-heading); font-weight: 600; font-size: 15px; }
+
+.msg { text-align: center; padding: 40px 10px; font-size: 17px; }
+.foot { text-align: center; font-size: 15px; padding: 10px 14px 30px; }
+
+.lb { position: fixed; inset: 0; background: rgba(20, 20, 40, .92); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; z-index: 10; padding: 12px; }
+.lb img { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 8px; }
+.lb .cap { color: #fff; font-family: var(--f-heading); font-size: 20px; margin-top: 10px; }
+.lb button { position: absolute; background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 999px;
+  width: 48px; height: 48px; font-size: 26px; cursor: pointer; }
+.lb .x { top: 12px; right: 12px; }
+.lb .prev { left: 10px; top: 50%; }
+.lb .next { right: 10px; top: 50%; }
