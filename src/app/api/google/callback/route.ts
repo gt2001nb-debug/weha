@@ -3,7 +3,7 @@ import { storeConnections, stores } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { exchangeCode } from "@/lib/google/auth";
 import { sign } from "@/lib/auth/admin";
-import { staffAccounts, staffCookie } from "@/lib/auth/staff";
+import { staffAccounts, staffCookie, unb64, safeNext } from "@/lib/auth/staff";
 
 const page = (msg: string, status = 200) =>
   new Response(`<!doctype html><meta name=viewport content="width=device-width"><body style="font:18px system-ui;padding:40px;text-align:center">${msg}</body>`,
@@ -15,7 +15,9 @@ export async function GET(request: Request) {
   // Old form: store.ts.sig; new form: store.ts.provider.sig
   const [storeId, ts] = parts, sig = parts[parts.length - 1];
   const provider = parts.length === 4 ? parts[2] : "google";
-  const staffNext = provider.startsWith("staff~") ? provider.slice(6).replace(/~/g, "/") : null;
+  let staffNext: string | null = null;
+  if (provider.startsWith("staffq~")) { try { staffNext = safeNext(unb64(provider.slice(7))); } catch { staffNext = "/staff/book"; } }
+  else if (provider.startsWith("staff~")) staffNext = provider.slice(6).replace(/~/g, "/");
   if (!storeId || !ts || (!staffNext && !["google", "google-test"].includes(provider)) || sig !== (await sign(parts.slice(0, -1).join("."))) || Date.now() - Number(ts) > 15 * 60_000)
     return page("This link expired. Please start again.", 400);
   const code = url.searchParams.get("code");
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
     const st = (await getDb().select().from(stores).where(eq(stores.id, storeId)).limit(1))[0];
     if (!st || !staffAccounts(st).includes(email.toLowerCase()))
       return page(`Staff pages need the store's Google account (<b>${st?.settings.contact.email ?? ""}</b>). You signed in as ${email || "an unknown account"}.<br><br><a href="/api/staff/login?next=${encodeURIComponent(staffNext)}">Try again</a>`, 403);
-    return new Response(null, { status: 302, headers: { location: staffNext || "/staff/book", "set-cookie": await staffCookie(st, email) } });
+    return new Response(null, { status: 302, headers: { location: safeNext(staffNext), "set-cookie": await staffCookie(st, email) } });
   }
   if (!t.refresh_token) return page(`Google did not return a long-term key (${t.error ?? "none"}). Please try again.`, 400);
   let account: string | null = null;

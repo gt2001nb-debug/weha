@@ -10,7 +10,7 @@ export default function Files() {
     const p = new URLSearchParams(location.search), qq = `b=${encodeURIComponent(p.get("b") ?? "")}&k=${encodeURIComponent(p.get("k") ?? "")}`;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address bar
     setB(p.get("b") ?? ""); setQ(qq);
-    fetch(`/api/staff/file?${qq}&f=list`).then((r) => r.json()).then((j) => setList(j.ok ? j.files : [])).catch(() => setList([]));
+    fetch(`/api/staff/file?${qq}&f=list`).then((r) => { if (r.status === 401) { location.href = `/api/staff/login?next=${encodeURIComponent(location.pathname + location.search)}`; return new Promise<never>(() => {}); } return r.json(); }).then((j) => setList(j.ok ? j.files : [])).catch(() => setList([]));
   }, []);
   if (!q) return null;
   return (

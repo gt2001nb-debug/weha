@@ -2,13 +2,19 @@ import { ctx, fail } from "@/lib/http";
 import { findByCode, linkKey } from "@/lib/booking/card";
 import type { BookingDetails } from "@/lib/booking/types";
 import { getObject } from "@/lib/storage";
+import { staffUser } from "@/lib/auth/staff";
 
-// Booking files (form, quote, signatures) for staff, behind a signed link.
+// Booking files (form, quote, signatures) for staff: signed link AND staff sign-in
+// (store Google account, 180-day cookie), so a forwarded link alone opens nothing.
 export async function GET(request: Request) {
   const { db, store } = await ctx(request);
   if (!store) return fail("unknown store", 404);
   const u = new URL(request.url), b = u.searchParams.get("b") ?? "", f = u.searchParams.get("f") ?? "";
   if (u.searchParams.get("k") !== (await linkKey("file", b))) return fail("bad key", 403);
+  if (!(await staffUser(request, store))) {
+    if (f === "list") return Response.json({ ok: false, error: "login" }, { status: 401 });
+    return Response.redirect(`${u.origin}/api/staff/login?next=${encodeURIComponent(u.pathname + u.search)}`, 302);
+  }
   const row = await findByCode(db, store, b);
   const files = (row?.details as BookingDetails | undefined)?.files;
   if (f === "list") {

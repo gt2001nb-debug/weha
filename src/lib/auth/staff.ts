@@ -6,8 +6,8 @@ import type { Store } from "../store";
 import { sign } from "./admin";
 
 export const STAFF_COOKIE = "staff";
-const b64 = (t: string) => btoa(t).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]!);
-const unb64 = (t: string) => atob(t.replace(/-/g, "+").replace(/_/g, "/"));
+export const b64 = (t: string) => btoa(t).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]!);
+export const unb64 = (t: string) => atob(t.replace(/-/g, "+").replace(/_/g, "/"));
 const DAYS = 180;
 
 export function staffAccounts(store: Store) {
@@ -32,4 +32,10 @@ export async function staffUser(request: Request, store: Store) {
   let email = "";
   try { email = unb64(em); } catch { return null; }
   return staffAccounts(store).includes(email) ? email : null;
+}
+
+/** Where to go after sign-in: a same-site path (query kept), else the default. */
+export function safeNext(next: string | null | undefined, dflt = "/staff/book") {
+  const n = (next ?? "").trim();
+  return n.startsWith("/") && !n.startsWith("//") && !n.includes("\\") ? n : dflt;
 }

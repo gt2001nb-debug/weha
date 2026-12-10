@@ -15,7 +15,8 @@ export default function Print() {
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     fetch(`/api/staff/print?b=${encodeURIComponent(q.get("b") ?? "")}&k=${encodeURIComponent(q.get("k") ?? "")}`)
-      .then((r) => r.json()).then((j) => (j.ok ? setP(j.party) : setErr("This link is not valid."))).catch(() => setErr("Could not load. Please try again."));
+      .then((r) => { if (r.status === 401) { location.href = `/api/staff/login?next=${encodeURIComponent(location.pathname + location.search)}`; return { ok: false, wait: true }; } return r.json(); })
+      .then((j) => (j.ok ? setP(j.party) : j.wait ? null : setErr("This link is not valid."))).catch(() => setErr("Could not load. Please try again."));
   }, []);
   if (err) return <div className="bk"><div className="in"><p>{err}</p></div></div>;
   if (!p) return <div className="bk"><div className="in"><p>Loading&hellip;</p></div></div>;
