@@ -1,6 +1,6 @@
 // Online card booking: pay first (Stripe Checkout), then the party goes on the
 // calendar as PENDING and staff confirm or decline it from the weha@ e-mail.
-import { and, eq, lt, gte, inArray } from "drizzle-orm";
+import { and, eq, lt, gte, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { bookings, jobRuns } from "../db/schema";
 import type { Store } from "../store";
@@ -18,9 +18,20 @@ import { zoned, addDays, longDate, ymd } from "./time";
 import { bookingLinks, renderBooking, refreshSafe } from "./evdesc";
 
 type Row = typeof bookings.$inferSelect;
-type SigKind = "confirm" | "decline" | "upload" | "file";
+type SigKind = "confirm" | "decline" | "upload" | "file" | "print";
 export const linkKey = async (kind: SigKind, code: string) => (await sign(`${kind}:${code}`)).slice(0, 24);
 const linksFor = (origin: string, code: string) => bookingLinks(origin, code, linkKey);
+
+/** Parent's guest list link + staff print sheet link, made once when the booking is made. */
+export async function ensureGuestLinks(d: BookingDetails, origin: string, code: string) {
+  if (!d.guest_token) {
+    const b = crypto.getRandomValues(new Uint8Array(18));
+    d.guest_token = btoa(String.fromCharCode(...b)).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]!);
+  }
+  d.guest_link = `${origin}/guest?t=${d.guest_token}`;
+  d.staff_print_link = `${origin}/staff/print?b=${code}&k=${await linkKey("print", code)}`;
+  return d;
+}
 
 function bad(msg: string, code = "bad") {
   return Object.assign(new Error(msg), { code });
@@ -146,6 +157,7 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
     const title = `${d.test ? "TEST " : ""}${d.overbooked ? "OVERBOOKED " : ""}PENDING ${calTitle(s, d)}`;
     d.paid_at = ymd(new Date(), s.timeZone);
     (d as BookingDetails & { layout?: number }).layout = 2;
+    await ensureGuestLinks(d, origin, row.bookingCode);
     const links = await linksFor(origin, row.bookingCode);
     const files = links.files;
     const desc = renderBooking(store, { ...row, status: "pending", details: d }, links);
@@ -232,7 +244,8 @@ export async function redrawEvents(db: Db, store: Store, origin: string, limit =
     const over = slotRange(s, r.partyDate, r.slotStart).end.getTime() <= Date.now();
     if (d.layout === LAYOUT && (!over || d.day_ticked)) continue;
     const acct = await bookingAccount(db, store, !!d.test);
-    const res = await refreshSafe(db, store, r, await linksFor(origin, r.bookingCode), acct);
+    if (!d.guest_token) await ensureGuestLinks(d, origin, r.bookingCode);
+    const res = await refreshSafe(db, store, { ...r, details: d }, await linksFor(origin, r.bookingCode), acct);
     if ("why" in res && res.why && res.why !== "same" && res.why !== "no event") continue; // calendar problem: try next hour
     d.layout = LAYOUT;
     if (over) d.day_ticked = true;
@@ -243,6 +256,12 @@ export async function redrawEvents(db: Db, store: Store, origin: string, limit =
 }
 
 // ---------- Staff: find, confirm, decline ----------
+export async function findByGuestToken(db: Db, store: Store, t: string) {
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(t)) return undefined;
+  return (await db.select().from(bookings).where(and(eq(bookings.storeId, store.id),
+    sql`json_extract(${bookings.details}, '$.guest_token') = ${t}`)).limit(1))[0] as Row | undefined;
+}
+
 export async function findByCode(db: Db, store: Store, code: string) {
   return (await db.select().from(bookings).where(and(eq(bookings.storeId, store.id), eq(bookings.bookingCode, code))).limit(1))[0] as Row | undefined;
 }

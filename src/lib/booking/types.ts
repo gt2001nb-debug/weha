@@ -48,6 +48,7 @@ export type BookingDetails = Omit<BookingForm, "signature_png" | "signature2_png
   declined_by?: string;
   declined_at?: string;
   paid_at?: string;
+  guest_token?: string;
   guest_link?: string;
   staff_print_link?: string;
   day_ticked?: boolean;
