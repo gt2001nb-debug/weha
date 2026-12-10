@@ -7,10 +7,10 @@ type Day = { date: string; label: string; allDay: string[]; slots: { label: stri
 type Ev = { title: string; time: string; hi: boolean; kind: string };
 const BG: Record<string, string> = { over: "#f8c9c9", closed: "#d9d9d9", pending: "#e4e4e4", green: "#c9ebc9", other: "#d6e6fa" };
 
-function DayCal({ b, k, start }: { b: string; k: string; start: string }) {
+function DayCal({ b, k, start, refresh }: { b: string; k: string; start: string; refresh: number }) {
   const [ds, setDs] = useState(start);
   const [d, setD] = useState<Day | null>(null);
-  useEffect(() => { fetch(`/api/staff/day?ds=${ds}&b=${b}&k=${k}`).then((r) => r.json()).then(setD).catch(() => {}); }, [ds, b, k]);
+  useEffect(() => { fetch(`/api/staff/day?ds=${ds}&b=${b}&k=${k}`).then((r) => r.json()).then(setD).catch(() => {}); }, [ds, b, k, refresh]);
   const move = (n: number) => { const [y, m, dd] = ds.split("-").map(Number); setDs(new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10)); };
   const card = (e: Ev, i: number) => <div key={i} className={`ev${e.hi ? " hi" : ""}`} style={{ background: BG[e.kind] }}><b>{e.title}</b><br /><span>{e.time}{e.hi ? " - THIS BOOKING" : ""}</span></div>;
   return (
@@ -119,7 +119,7 @@ export default function StaffAction({ kind }: { kind: "confirm" | "decline" }) {
   return (
     <div className="bk staff"><div className="in">
       <div className="sw">
-        <div className="side">{i && <DayCal b={q.b} k={q.k} start={i.date} />}</div>
+        <div className="side">{i && <DayCal b={q.b} k={q.k} start={i.date} refresh={res?.ok ? 1 : 0} />}</div>
         <div className="main">
           {main}
           {res && <p style={{ color: res.ok ? "#1f6b2d" : "#b00", fontWeight: "bold" }}>{res.msg}</p>}
