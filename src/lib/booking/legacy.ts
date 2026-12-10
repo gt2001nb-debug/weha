@@ -89,7 +89,7 @@ export function renderLegacy(store: Store, ev: CalEvent, L: Legacy, now = new Da
   const s = store.settings, tz = s.timeZone, title = ev.summary ?? "";
   if (/PENDING/i.test(title) || !ev.start.dateTime) return null;
   const st = new Date(ev.start.dateTime), en = new Date(ev.end.dateTime ?? ev.start.dateTime);
-  const day = ymd(st, tz), made = ymd(new Date((ev as CalEvent & { created?: string }).created ?? st), tz);
+  const day = ymd(st, tz), made = ymd(new Date(ev.created ?? st), tz);
   const close = new Date(st.getTime() - 48 * 3600_000), closed = close.getTime() <= now.getTime();
   const hm = close.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).replace(":00", "");
   const color = ev.colorId ?? "";

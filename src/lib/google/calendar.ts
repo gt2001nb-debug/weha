@@ -6,6 +6,7 @@ export type CalEvent = {
   summary?: string;
   description?: string;
   colorId?: string;
+  created?: string;
   start: { dateTime?: string; date?: string };
   end: { dateTime?: string; date?: string };
 };
@@ -24,7 +25,7 @@ export async function listEvents(token: string, cal: string, from: Date, to: Dat
   for (let i = 0; i < 20; i++) {
     const p = new URLSearchParams({
       timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", maxResults: "2500",
-      fields: "items(id,summary,description,colorId,start,end),nextPageToken",
+      fields: "items(id,summary,description,colorId,start,end,created),nextPageToken",
     });
     if (page) p.set("pageToken", page);
     const j = await call<{ items?: CalEvent[]; nextPageToken?: string }>(token, `${BASE}${encodeURIComponent(cal)}/events?${p}`);
