@@ -22,8 +22,9 @@ async function jobKey(env: Env) {
 }
 
 const JOBS: Record<string, string[]> = {
-  // cron expression (UTC) -> job paths. 09:30 UTC = 4:30 AM ET (EST).
-  "30 9 * * *": ["/api/jobs/sync-themes"],
+  // cron expression (UTC) -> job paths. Hourly at :07, so Drive picture changes
+  // show up within an hour.
+  "7 * * * *": ["/api/jobs/sync-themes"],
 };
 
 export default {
