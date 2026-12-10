@@ -39,3 +39,13 @@ export async function downloadFile(token: string, id: string): Promise<ArrayBuff
   if (!res.ok) throw new Error(`Drive download ${id}: ${res.status}`);
   return res.arrayBuffer();
 }
+
+// Finds a folder by exact name in the account's Drive (first match, newest first).
+export async function findFolderByName(token: string, name: string): Promise<string | null> {
+  const q = `name = '${name.replace(/'/g, "\\'")}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const params = new URLSearchParams({ q, fields: "files(id,name)", orderBy: "modifiedTime desc", pageSize: "5" });
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, { headers: { authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Drive search: ${res.status}`);
+  const j = (await res.json()) as { files: { id: string }[] };
+  return j.files[0]?.id ?? null;
+}

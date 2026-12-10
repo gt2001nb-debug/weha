@@ -3,16 +3,19 @@ import type { Db } from "../db/client";
 import { themePhotos, jobRuns } from "../db/schema";
 import type { Store } from "../store";
 import { googleAccessToken } from "../google/auth";
-import { listFolderImages, downloadFile } from "../google/drive";
+import { listFolderImages, downloadFile, findFolderByName } from "../google/drive";
 import { putObject, deleteObject } from "../storage";
 
 // Copies new/changed pictures from the store's Drive folder into object storage.
 // Works in small batches (free hosting plans cap outside calls per request),
 // and reports `remaining` so the scheduler calls it again until it is 0.
 export async function syncThemes(db: Db, store: Store, batch = 15) {
-  const folderId = store.settings.themes.driveFolderId;
-  if (!folderId) return { found: 0, copied: 0, removed: 0, remaining: 0, note: "no Drive folder set" };
-  const token = await googleAccessToken();
+  const { driveFolderId, driveFolderName } = store.settings.themes;
+  if (!driveFolderId && !driveFolderName)
+    return { found: 0, copied: 0, removed: 0, remaining: 0, note: "no Drive folder set" };
+  const token = await googleAccessToken(db, store.id);
+  const folderId = driveFolderId ?? (await findFolderByName(token, driveFolderName!));
+  if (!folderId) return { found: 0, copied: 0, removed: 0, remaining: 0, note: `folder "${driveFolderName}" not found` };
   const files = await listFolderImages(token, folderId);
 
   const existing = await db.select().from(themePhotos).where(eq(themePhotos.storeId, store.id));

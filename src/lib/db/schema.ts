@@ -82,3 +82,14 @@ export const jobRuns = sqliteTable("job_runs", {
   startedAt: ts("started_at").notNull().$defaultFn(now),
   finishedAt: ts("finished_at"),
 });
+
+// Per-store connections to outside accounts (e.g. the Google refresh token for weha@),
+// saved by the app itself after the owner clicks "Allow", so nobody copies tokens by hand.
+export const storeConnections = sqliteTable("store_connections", {
+  storeId: text("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(), // "google"
+  account: text("account"), // e.g. weha@angellandstc.com
+  scopes: text("scopes"),
+  refreshToken: text("refresh_token").notNull(),
+  updatedAt: ts("updated_at").notNull().$defaultFn(now),
+}, (t) => [uniqueIndex("store_connections_store_provider").on(t.storeId, t.provider)]);

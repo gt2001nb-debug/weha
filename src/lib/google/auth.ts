@@ -1,22 +1,64 @@
+import { and, eq } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { storeConnections } from "../db/schema";
 import { getEnv } from "@/platform/env";
 
-// Access token for the store's Google account (weha@) from a stored refresh token.
-// Plain HTTPS, no Google SDK, so it runs on any host.
-export async function googleAccessToken(): Promise<string> {
+// Scopes asked for once; later steps (calendar, email) reuse the same connection.
+export const GOOGLE_SCOPES = [
+  "openid",
+  "email",
+  "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/gmail.send",
+];
+
+function client() {
   const e = getEnv();
-  if (!e.GOOGLE_CLIENT_ID || !e.GOOGLE_CLIENT_SECRET || !e.GOOGLE_REFRESH_TOKEN)
-    throw new Error("Google access is not configured");
+  if (!e.GOOGLE_CLIENT_ID || !e.GOOGLE_CLIENT_SECRET) throw new Error("Google client is not configured");
+  return { id: e.GOOGLE_CLIENT_ID, secret: e.GOOGLE_CLIENT_SECRET };
+}
+
+export function googleConsentUrl(redirectUri: string, state: string, loginHint?: string) {
+  const p = new URLSearchParams({
+    client_id: client().id,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: GOOGLE_SCOPES.join(" "),
+    access_type: "offline",
+    prompt: "consent",
+    include_granted_scopes: "true",
+    state,
+  });
+  if (loginHint) p.set("login_hint", loginHint);
+  return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
+}
+
+async function tokenRequest(body: Record<string, string>) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: e.GOOGLE_CLIENT_ID,
-      client_secret: e.GOOGLE_CLIENT_SECRET,
-      refresh_token: e.GOOGLE_REFRESH_TOKEN,
-      grant_type: "refresh_token",
-    }),
+    body: new URLSearchParams(body),
   });
-  const j = (await res.json()) as { access_token?: string; error?: string };
-  if (!j.access_token) throw new Error(`Google token error: ${j.error ?? res.status}`);
+  return (await res.json()) as {
+    access_token?: string; refresh_token?: string; id_token?: string; scope?: string; error?: string;
+  };
+}
+
+export async function exchangeCode(code: string, redirectUri: string) {
+  const c = client();
+  return tokenRequest({ code, client_id: c.id, client_secret: c.secret, redirect_uri: redirectUri, grant_type: "authorization_code" });
+}
+
+// Access token for the store's Google account from its saved refresh token.
+export async function googleAccessToken(db: Db, storeId: string): Promise<string> {
+  const c = client();
+  const row = (
+    await db.select().from(storeConnections)
+      .where(and(eq(storeConnections.storeId, storeId), eq(storeConnections.provider, "google"))).limit(1)
+  )[0];
+  const refresh = row?.refreshToken ?? getEnv().GOOGLE_REFRESH_TOKEN;
+  if (!refresh) throw new Error("Google account is not connected yet");
+  const j = await tokenRequest({ client_id: c.id, client_secret: c.secret, refresh_token: refresh, grant_type: "refresh_token" });
+  if (!j.access_token) throw new Error(`Google token error: ${j.error ?? "unknown"}`);
   return j.access_token;
 }

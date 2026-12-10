@@ -22,6 +22,7 @@ const settings = StoreSettings.parse({
     title: "Party Themes",
     subtitle: "Tap a picture to see it bigger. Themes come with our Premium Package.",
     driveFolderId: process.env.WEHA_THEMES_FOLDER_ID || undefined,
+    driveFolderName: "Party Themes",
   },
   booking: {
     slots: ["10:00", "12:30", "15:00", "17:30"],

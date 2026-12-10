@@ -26,6 +26,7 @@ export const StoreSettings = z.object({
     title: z.string(),
     subtitle: z.string(),
     driveFolderId: z.string().optional(),
+    driveFolderName: z.string().optional(), // used to find the folder when no id is set
   }),
   booking: z.object({
     slots: z.array(z.string()), // "10:00"
