@@ -49,6 +49,20 @@ export const StoreSettings = z.object({
     ),
     extraAdultCents: z.number(),
     extraPizzaCents: z.number(),
+    includedPizzas: z.number(),
+    // How each slot is written for customers, e.g. {"10:00": "10:00am-12pm"}.
+    slotLabels: z.record(z.string(), z.string()),
+    // Google Calendar that holds the parties (source of truth for open slots).
+    calendarId: z.string(),
+    // Hours staff have to confirm a pending online booking.
+    confirmWithinHours: z.number(),
+    // Reservation form PDF template (fillable) in object storage, e.g. "weha/templates/x.pdf".
+    formTemplateKey: z.string().optional(),
+    // The lines the parent initials, in order; the last one is followed by `schedule`.
+    policies: z.array(z.string()),
+    schedule: z.array(z.string()),
+    nonRefundableText: z.string(),
+    sockPrice: z.string(),
   }),
 });
 export type StoreSettings = z.infer<typeof StoreSettings>;

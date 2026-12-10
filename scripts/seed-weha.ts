@@ -8,7 +8,7 @@ const settings = StoreSettings.parse({
   timeZone: "America/New_York",
   contact: {
     displayName: "Angel Land West Hartford",
-    address: "1433 New Britain Ave, West Hartford, CT",
+    address: "1433 New Britain Ave, West Hartford, CT 06110",
     phone: "(860) 606-0990",
     phoneCanText: false,
     email: "weha@angellandstc.com",
@@ -39,6 +39,38 @@ const settings = StoreSettings.parse({
     ],
     extraAdultCents: 395,
     extraPizzaCents: 2500,
+    includedPizzas: 2,
+    slotLabels: { "10:00": "10:00am-12pm", "12:30": "12:30pm-2:30pm", "15:00": "3pm-5pm", "17:30": "5:30pm-7:30pm" },
+    calendarId: "weha@angellandstc.com",
+    confirmWithinHours: 48,
+    formTemplateKey: "weha/templates/reservation-form-wix.pdf",
+    // Same wording as the paper reservation form (12 lines to initial, then the party schedule).
+    policies: [
+      "I understand that in the rare event of cancellation due to circumstances beyond Angel Land's best ability to prevent, I may be ask to reschedule.",
+      "I understand that this will not be a private party, and the play area will remain open to the public.",
+      "I understand that my party time begins at the start of my scheduled time slot, regardless of my arrival time, and will end when the time slot is over.",
+      "I understand that I may not have access to the party room until 15 minutes or less before our scheduled time slot.",
+      "I understand that while we are allowed to bring our own refreshments and food for adults, we’ll stick to simple, low-mess snacks, aromatic or messy foods (like rice, spaghetti, and chips) and wheeled coolers are strictly prohibited, food that requires additional heating are also prohibited. The room must be left clean to avoid additional maintenance and cleaning fees; if you are unsure if a food item is permitted, please consult with us in advance.",
+      "I understand that ONLY guests who checked in and wearing the provided wristband are allowed inside the party room.",
+      "I understand that my guest may NOT enter the Angel Land before my arrival",
+      "I understand that it is my responsibility to inform my guests that shoes are not permitted in the venue and that socks are required for entry into Angel Land (Children enters play structure must wear Angel Land grippy socks). Socks are available for purchase at the front desk if the guest doesn’t have one.",
+      "I understand that, unless arranged in advance, I usually cannot extend my party time because another event may be scheduled immediately after mine.",
+      "I understand that the party decorations including balloons and backdrops are property of Angel Land and cannot be taken with me, if my guest takes anything in the party room, I will be responsible.",
+      "I understand that it’s important for us to finish up and leave the party room at the end of our scheduled time so the Angel Land staff can prepare for the next celebration. If we happen to go a bit overtime, there may be a $100 fee for every additional 10 minutes. We’ll do our best to stay on schedule. Thank you for your understanding!",
+      "I understand the Party Schedule will be as follow"
+    ],
+    schedule: [
+      "- 15 minutes before: Party host begins check-in.",
+      "- 0:00 – 0:50: Welcome & Free Play. Kids arrive and explore the playground.",
+      "- 0:50 – 1:20: Pizza arrive and Cake Cutting & Gift Opening. (must bring your own cake and candle)",
+      "You will cut the cake and lead the \"Happy Birthday\" song.",
+      "- 1:20 – 1:45: Free Play",
+      "- 1:45 – 2:00: Staff will start cleanup the room, settling final bill, all guests must vacate the party room by the end of time slot.",
+      "Guests are welcome to continue enjoying the play area for the remainder of the day."
+    ],
+    nonRefundableText:
+      "I understand that the deposit is non-refundable and serves solely to secure the date and time of the event.",
+    sockPrice: "$3.49",
   },
 });
 

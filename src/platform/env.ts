@@ -20,6 +20,9 @@ export type AppEnv = {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REFRESH_TOKEN?: string;
+  // Stripe secret key (sk_test_... while testing). Webhook secret is optional.
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
 };
 
 export function getEnv(): AppEnv {
@@ -44,5 +47,7 @@ export function getEnv(): AppEnv {
     GOOGLE_CLIENT_ID: pick("GOOGLE_CLIENT_ID"),
     GOOGLE_CLIENT_SECRET: pick("GOOGLE_CLIENT_SECRET"),
     GOOGLE_REFRESH_TOKEN: pick("GOOGLE_REFRESH_TOKEN"),
+    STRIPE_SECRET_KEY: pick("STRIPE_SECRET_KEY"),
+    STRIPE_WEBHOOK_SECRET: pick("STRIPE_WEBHOOK_SECRET"),
   };
 }
