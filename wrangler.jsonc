@@ -11,7 +11,7 @@
   // Files (theme pictures, booking PDFs): R2 bucket, used through the FILES binding.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "weha-files" }],
   "observability": { "enabled": true },
-  "triggers": { "crons": ["*/5 * * * *"] },
+  "triggers": { "crons": ["7 * * * *"] },
   "vars": {
     "DEFAULT_STORE": "weha",
     // Public id of the Google login client (not a secret; it appears in Google sign-in links).
