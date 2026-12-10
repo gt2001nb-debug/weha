@@ -1,4 +1,4 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 // The ONLY place that knows which host we run on.
 // On Cloudflare, secrets and bindings come from the Worker env; anywhere else
 // (Vercel, Node, local dev) they come from process.env. Nothing else in the
@@ -7,6 +7,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export type AppEnv = {
   DB?: D1Database; // Cloudflare D1 binding
+  FILES?: R2Bucket; // Cloudflare R2 binding (no keys needed); S3_* is used elsewhere
   DEFAULT_STORE?: string; // store slug used when the hostname is unknown (dev/test)
   JOB_SECRET?: string; // shared secret for /api/jobs/* (scheduler calls)
   // S3-compatible object storage (R2, S3, Supabase Storage...)
@@ -32,6 +33,7 @@ export function getEnv(): AppEnv {
     (typeof cf[k] === "string" ? (cf[k] as string) : undefined) ?? process.env[k];
   return {
     DB: cf.DB as D1Database | undefined,
+    FILES: cf.FILES as R2Bucket | undefined,
     DEFAULT_STORE: pick("DEFAULT_STORE"),
     JOB_SECRET: pick("JOB_SECRET"),
     S3_ENDPOINT: pick("S3_ENDPOINT"),
