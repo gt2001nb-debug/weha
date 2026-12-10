@@ -1,6 +1,6 @@
 // Online card booking: pay first (Stripe Checkout), then the party goes on the
 // calendar as PENDING and staff confirm or decline it from the weha@ e-mail.
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, gte, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { bookings, jobRuns } from "../db/schema";
 import type { Store } from "../store";
@@ -15,10 +15,12 @@ import { slotRange, slotUsed, uniqueBookingId, bookingWindow } from "./slots";
 import { cardTotalCents, money } from "./quote";
 import { customerPending, staffNew, confirmText, declineText, slotLabel, pkgName, partyWhen } from "./emails";
 import { zoned, addDays, longDate, ymd } from "./time";
+import { bookingLinks, renderBooking, refreshSafe } from "./evdesc";
 
 type Row = typeof bookings.$inferSelect;
 type SigKind = "confirm" | "decline" | "upload" | "file";
 export const linkKey = async (kind: SigKind, code: string) => (await sign(`${kind}:${code}`)).slice(0, 24);
+const linksFor = (origin: string, code: string) => bookingLinks(origin, code, linkKey);
 
 function bad(msg: string, code = "bad") {
   return Object.assign(new Error(msg), { code });
@@ -142,10 +144,11 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
 
     const r = slotRange(s, row.partyDate, row.slotStart);
     const title = `${d.test ? "TEST " : ""}${d.overbooked ? "OVERBOOKED " : ""}PENDING ${calTitle(s, d)}`;
-    const files = `${origin}/staff/files?b=${row.bookingCode}&k=${await linkKey("file", row.bookingCode)}`;
-    const desc = `Booking ID: ${row.bookingCode}\nBooked online, deposit PAID by card - NOT confirmed yet. ${d.deposit_notes}` +
-      "\nCheck the calendar, then tap the green Confirm button in the weha@ e-mail (it removes PENDING, turns this green and e-mails the customer), or the red Not available button if the slot cannot be given (it deletes this event and e-mails the customer)." +
-      `\nParent: ${d.parent_name}\nPhone: ${d.best_number}\nE-mail: ${d.email}\nTheme: ${d.theme}\nBooking files (form, quote): ${files}`;
+    d.paid_at = ymd(new Date(), s.timeZone);
+    (d as BookingDetails & { layout?: number }).layout = 2;
+    const links = await linksFor(origin, row.bookingCode);
+    const files = links.files;
+    const desc = renderBooking(store, { ...row, status: "pending", details: d }, links);
     const ev = await insertEvent(token, acct.calendarId, {
       summary: title, description: desc, colorId: "8",
       start: { dateTime: r.start.toISOString(), timeZone: s.timeZone } as CalEvent["start"],
@@ -208,7 +211,35 @@ export async function sweepCardBookings(db: Db, store: Store, origin: string) {
       }
     } catch { /* logged in finish */ }
   }
-  return { checked: rows.length, finished, expired, remaining: 0 };
+  const drawn = await redrawEvents(db, store, origin);
+  return { checked: rows.length, finished, expired, ...drawn, remaining: 0 };
+}
+
+const LAYOUT = 2;
+/**
+ * Keeps calendar descriptions current: draws the new layout on events that still
+ * have the old one, and ticks "Party day" once the party is over (runs hourly).
+ * Only touches events of bookings made by this app (rows in the bookings table).
+ */
+export async function redrawEvents(db: Db, store: Store, origin: string, limit = 10) {
+  const s = store.settings, today = ymd(new Date(), s.timeZone);
+  const rows = await db.select().from(bookings).where(and(eq(bookings.storeId, store.id),
+    inArray(bookings.status, ["pending", "confirmed"]), gte(bookings.partyDate, addDays(today, -3)))).limit(200);
+  let redrawn = 0;
+  for (const r of rows) {
+    if (redrawn >= limit) break;
+    const d = r.details as BookingDetails & { layout?: number };
+    const over = slotRange(s, r.partyDate, r.slotStart).end.getTime() <= Date.now();
+    if (d.layout === LAYOUT && (!over || d.day_ticked)) continue;
+    const acct = await bookingAccount(db, store, !!d.test);
+    const res = await refreshSafe(db, store, r, await linksFor(origin, r.bookingCode), acct);
+    if ("why" in res && res.why && res.why !== "same" && res.why !== "no event") continue; // calendar problem: try next hour
+    d.layout = LAYOUT;
+    if (over) d.day_ticked = true;
+    await db.update(bookings).set({ details: d, updatedAt: new Date() }).where(eq(bookings.id, r.id));
+    redrawn++;
+  }
+  return { redrawn };
 }
 
 // ---------- Staff: find, confirm, decline ----------
@@ -238,7 +269,7 @@ export function eventInfo(store: Store, ev: CalEvent, row: Row) {
   const clean = t.replace(/^\s*TEST\s+/i, "").replace(/OVERBOOKED\s+/i, "").replace(/PENDING\s*/i, "").trim();
   return {
     pending: /PENDING/i.test(t), over: /OVERBOOKED/i.test(t), test: /^\s*TEST\b/i.test(t), title: t, clean,
-    email: em?.[1] ?? d.email ?? "", parent: pa?.[1].trim() ?? d.parent_name, child: d.child_name,
+    email: d.email || em?.[1] || "", parent: d.parent_name || pa?.[1].trim() || "", child: d.child_name,
     kids: String(row.kids), pkg: pkgName(s, row.packageCode),
     when: `${longDate(ymd(st, tz))}, ${hm(st)} - ${hm(en)}`,
     date: ymd(st, tz),
@@ -260,7 +291,7 @@ export async function staffView(db: Db, store: Store, code: string, k: string, k
 const who_ = (v: unknown) => String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 const nowStamp = (tz: string) => new Date().toLocaleString("en-US", { timeZone: tz, month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "");
 
-export async function confirmBooking(db: Db, store: Store, code: string, k: string, subjIn: string, bodyIn: string, whoIn: string) {
+export async function confirmBooking(db: Db, store: Store, code: string, k: string, subjIn: string, bodyIn: string, whoIn: string, origin: string) {
   const who = who_(whoIn);
   if (!who) return { ok: false, msg: "Please type your name first, so we know who confirmed this party." };
   const v = await staffView(db, store, code, k, "confirm");
@@ -279,12 +310,10 @@ export async function confirmBooking(db: Db, store: Store, code: string, k: stri
     subject: (d.test ? "[TEST] " : "") + subj + (d.test ? ` (would go to ${i.email})` : ""), text: body,
   });
   const ts = nowStamp(s.timeZone);
-  await patchEvent(token, acct.calendarId, ev.id, {
-    summary: i.title.replace(/PENDING\s*/i, "").trim(), colorId: "10",
-    description: `${ev.description ?? ""}\nCONFIRMED ${ts} (confirm link): e-mail sent to customer.\nConfirmed by: ${who}`,
-  });
   d.confirmed_by = who; d.confirmed_at = ts;
   await db.update(bookings).set({ status: "confirmed", details: d, updatedAt: new Date() }).where(eq(bookings.id, row.id));
+  const ev2 = await patchEvent(token, acct.calendarId, ev.id, { summary: i.title.replace(/PENDING\s*/i, "").trim(), colorId: "10" });
+  await refreshSafe(db, store, { ...row, status: "confirmed", details: d, calendarEventId: ev.id }, await linksFor(origin, row.bookingCode), acct, ev2);
   return { ok: true, msg: `Confirmed by ${who}. PENDING was removed, the calendar event is now green, and the confirmation e-mail was sent to ${d.test ? from + " (test)" : i.email}.` };
 }
 
@@ -320,7 +349,6 @@ export async function declineBooking(db: Db, store: Store, code: string, k: stri
       text: `Date/time NOT available e-mail sent by ${who} on ${ts} to ${i.email}. The calendar event was deleted.\n\n----- Copy of the e-mail sent to the customer -----\n\n${body}`,
     });
   } catch { /* the customer e-mail went out; the copy is a record only */ }
-  try { await patchEvent(token, acct.calendarId, ev.id, { description: `${ev.description ?? ""}\nNOT AVAILABLE ${ts}: e-mail sent to customer, event deleted.\nHandled by: ${who}` }); } catch { /* ignore */ }
   await deleteEvent(token, acct.calendarId, ev.id);
   d.declined_by = who; d.declined_at = ts;
   await db.update(bookings).set({ status: "declined", details: d, updatedAt: new Date() }).where(eq(bookings.id, row.id));

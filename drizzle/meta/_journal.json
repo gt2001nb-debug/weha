@@ -15,6 +15,13 @@
       "when": 1796878458388,
       "tag": "0001_store_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796885794383,
+      "tag": "0002_evdesc_backup",
+      "breakpoints": true
     }
   ]
 }

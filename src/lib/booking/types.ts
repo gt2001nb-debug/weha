@@ -47,5 +47,9 @@ export type BookingDetails = Omit<BookingForm, "signature_png" | "signature2_png
   confirmed_at?: string;
   declined_by?: string;
   declined_at?: string;
+  paid_at?: string;
+  guest_link?: string;
+  staff_print_link?: string;
+  day_ticked?: boolean;
   log?: string[];
 };

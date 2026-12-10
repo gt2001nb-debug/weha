@@ -93,3 +93,14 @@ export const storeConnections = sqliteTable("store_connections", {
   refreshToken: text("refresh_token").notNull(),
   updatedAt: ts("updated_at").notNull().$defaultFn(now),
 }, (t) => [uniqueIndex("store_connections_store_provider").on(t.storeId, t.provider)]);
+
+// The original calendar description of an event, saved once before the app first
+// re-draws it (so the old text can be put back if needed).
+export const evdescBackup = sqliteTable("evdesc_backup", {
+  eventId: text("event_id").notNull(),
+  calendarId: text("calendar_id").notNull(),
+  storeId: text("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  bookingCode: text("booking_code"),
+  original: text("original").notNull(),
+  savedAt: ts("saved_at").notNull().$defaultFn(now),
+}, (t) => [uniqueIndex("evdesc_backup_event").on(t.calendarId, t.eventId)]);
