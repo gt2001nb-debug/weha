@@ -18,17 +18,15 @@ function client() {
   return { id: e.GOOGLE_CLIENT_ID, secret: e.GOOGLE_CLIENT_SECRET };
 }
 
-export function googleConsentUrl(redirectUri: string, state: string, loginHint?: string) {
+export function googleConsentUrl(redirectUri: string, state: string, loginHint?: string, signInOnly = false) {
   const p = new URLSearchParams({
     client_id: client().id,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
-    access_type: "offline",
-    prompt: "consent",
-    include_granted_scopes: "true",
+    scope: signInOnly ? "openid email" : GOOGLE_SCOPES.join(" "),
     state,
   });
+  if (!signInOnly) { p.set("access_type", "offline"); p.set("prompt", "consent"); p.set("include_granted_scopes", "true"); }
   if (loginHint) p.set("login_hint", loginHint);
   return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
 }

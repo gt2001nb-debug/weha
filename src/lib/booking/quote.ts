@@ -8,6 +8,8 @@ export type QuoteInput = {
   additionalAdults?: number | string;
   cheesePizza?: number | string;
   pepperoniPizza?: number | string;
+  /** Deposit actually received (in-store bookings may differ); default = the store deposit. */
+  depositCents?: number;
 };
 export type QuoteLine = { name: string; note: string; qty: number; cents: number };
 
@@ -24,7 +26,7 @@ export function quote(b: B, q: QuoteInput) {
   if (n(q.pepperoniPizza)) lines.push({ name: "Extra pepperoni pizza", note: "", qty: n(q.pepperoniPizza), cents: b.extraPizzaCents });
   const sub = lines.reduce((a, l) => a + l.qty * l.cents, 0);
   const tax = Math.round((sub * b.taxPercent) / 100);
-  const dep = b.depositCents;
+  const dep = q.depositCents && q.depositCents > 0 ? q.depositCents : b.depositCents;
   return { pkg: pk, lines, sub, tax, total: sub + tax, dep, balance: sub + tax - dep };
 }
 

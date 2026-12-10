@@ -29,13 +29,15 @@ export function roomsUsed(s: S, evs: CalEvent[], from: number, to: number) {
   return t.some((e) => CLOSED_RE.test(titleOf(e))) ? s.booking.roomsPerSlot : t.length;
 }
 
-export function bookingWindow(s: S) {
+/** Online: more than minDaysAhead days out, up to maxMonthsAhead. Staff (in store): from today, 365 days. */
+export function bookingWindow(s: S, staff = false) {
   const today = nowParts(s.timeZone).ds;
+  if (staff) return { today, first: today, last: addDays(today, 365) };
   return { today, first: addDays(today, s.booking.minDaysAhead + 1), last: addMonths(today, s.booking.maxMonthsAhead) };
 }
 
-export async function availability(s: S, token: string, cal: string) {
-  const w = bookingWindow(s);
+export async function availability(s: S, token: string, cal: string, staff = false) {
+  const w = bookingWindow(s, staff);
   const evs = await listEvents(token, cal, zoned(w.first, "00:00", s.timeZone), zoned(addDays(w.last, 1), "00:00", s.timeZone));
   const closed = closedDays(evs);
   const days: { date: string; slots: { id: string; open: boolean }[] }[] = [];

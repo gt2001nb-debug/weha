@@ -9,13 +9,16 @@ type Config = {
   name: string; contact: StoreSettings["contact"]; branding: StoreSettings["branding"];
   booking: Booking; hasTemplate: boolean; cardTotalCents: number; test: boolean;
 };
-type Avail = { today: string; minDate: string; maxDate: string; days: { date: string; slots: { id: string; open: boolean }[] }[] };
+type Avail = { today: string; minDate: string; maxDate: string; days: { date: string; slots: { id: string; open: boolean }[] }[]; user?: string };
+type PayMethod = "cash" | "zelle";
+const FS = { border: 0, padding: 0, margin: 0, minWidth: 0 } as const;
 
 const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const usd = (c: number) => money(c).replace(/\.00$/, "");
 
-export default function BookingForm() {
+/** Online card booking (customers) or, with `staff`, the in-store cash/Zelle page on the front-desk iPad. */
+export default function BookingForm({ staff = false }: { staff?: boolean }) {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [av, setAv] = useState<Avail | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -34,21 +37,35 @@ export default function BookingForm() {
   const [payUrl, setPayUrl] = useState("");
   const sig1 = useRef<SigHandle>(null), sig2 = useRef<SigHandle>(null);
   const slotsRef = useRef<HTMLDivElement>(null);
+  // In-store (staff) state
+  const [needLogin, setNeedLogin] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [payM, setPayM] = useState<PayMethod | "">("");
+  const [pay, setPay] = useState({ amount: "", date: "", by: "" });
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [extras, setExtras] = useState<File[]>([]);
+  const [done, setDone] = useState<{ id: string; pdf: string; mailed: boolean } | null>(null);
+  const staffRef = useRef<HTMLDivElement>(null);
 
   const now = new Date();
   const signedDate = `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`;
 
   const loadAv = () =>
-    fetch("/api/book/availability").then((r) => (r.ok ? r.json() : Promise.reject())).then((a: Avail) => setAv(a))
+    fetch(staff ? "/api/staff/instore/availability" : "/api/book/availability")
+      .then((r) => { if (r.status === 401) { setNeedLogin(true); return Promise.reject(); } return r.ok ? r.json() : Promise.reject(); })
+      .then((a: Avail) => { setAv(a); if (staff) setPay((p) => ({ ...p, date: p.date || a.today, amount: p.amount || "" })); })
       .catch(() => setLoadErr("Could not load open dates. Please refresh the page."));
   useEffect(() => {
     fetch("/api/book/config").then((r) => r.json()).then((c: Config) => {
       setCfg(c);
       setInitials(c.booking.policies.map(() => ""));
-      document.title = `${c.name} - Book a Birthday Party`;
+      document.title = staff ? `${c.name} - In-store booking (staff)` : `${c.name} - Book a Birthday Party`;
+      if (staff) setPay((p) => ({ ...p, amount: String(c.booking.depositCents / 100) }));
       document.documentElement.style.setProperty("--c-primary", c.branding.colors.primary);
     }).catch(() => setLoadErr("Could not load the form. Please refresh the page."));
     loadAv();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once
   }, []);
 
   const AV = useMemo(() => Object.fromEntries((av?.days ?? []).map((d) => [d.date, d.slots])), [av]);
@@ -73,16 +90,20 @@ export default function BookingForm() {
   const q = b && pk ? quote(b, { packageCode: pkg, additionalKids: v.additional_kids, additionalAdults: v.additional_adults, cheesePizza: aoSkip ? 0 : v.cheese_pizza, pepperoniPizza: aoSkip ? 0 : v.pepperoni_pizza }) : null;
   const label = (id: string) => b?.slotLabels[id] ?? id;
 
+  if (staff && needLogin) return (
+    <div className="bk"><div className="in" style={{ textAlign: "center" }}>
+      <h2>Staff sign-in</h2>
+      <p>This page is for staff. Sign in with the store&apos;s Google account.</p>
+      <a className="send" style={{ display: "inline-block", textDecoration: "none", maxWidth: 360 }} href="/api/staff/login?next=/staff/book">Sign in with Google</a>
+    </div></div>
+  );
   if (loadErr && !cfg) return <div className="bk"><div className="in"><p className="err">{loadErr}</p></div></div>;
   if (!cfg || !b) return <div className="bk"><div className="in"><p>Loading…</p></div></div>;
   const logo = <img src={cfg.branding.logoUrl ?? "https://static.wixstatic.com/media/5683bb_58aec1d4799b4699a0c73582623a34e7~mv2.png/v1/fit/w_460,h_130,al_c,q_85/angelland-logo.png"} alt={cfg.name} width={230} height={65} style={{ maxWidth: "70%", height: "auto" }} />;
   const c = cfg.contact, phoneHref = `tel:+1${c.phone.replace(/\D/g, "")}`;
   const sendTxt = `Continue to pay the ${usd(b.depositCents)} deposit by card (${b.cardFeePercent}% booking fee applies)`;
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!cfg || !b) return;
-    setErr("");
+  function customerMissing() {
     const m: string[] = [];
     if (!date || !time) m.push("Party date and time (pick from the calendar)");
     const need: [string, string][] = [["child_name", "Birthday Boy/Girl Name"], ["child_age", "Age, will be turning"], ["approx_children", "Approx. number of children"],
@@ -96,15 +117,27 @@ export default function BookingForm() {
     const noinit = initials.map((x, i) => (x.trim() ? 0 : i + 1)).filter(Boolean);
     if (noinit.length) m.push(`Initials for item(s) ${noinit.join(", ")}`);
     if (!sig1.current?.inked()) m.push("Signature");
-    if (m.length) { setMiss(m); return; }
+    return m;
+  }
 
-    const payload = {
+  function customerPayload() {
+    return {
       ...v, party_date: date, party_time: time, package: pkg, theme: isBasic || themeLater ? "" : v.theme ?? "",
       theme_later: !isBasic && themeLater, addon_skip: aoSkip,
       cheese_pizza: aoSkip ? "0" : v.cheese_pizza || "0", pepperoni_pizza: aoSkip ? "0" : v.pepperoni_pizza || "0",
       initials: initials.map((x) => x.trim()), signed_date: signedDate,
       signature_png: sig1.current!.png(), signature2_png: sig2.current!.png(), website: v.website ?? "",
     };
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cfg || !b) return;
+    if (staff) return;
+    setErr("");
+    const m = customerMissing();
+    if (m.length) { setMiss(m); return; }
+    const payload = customerPayload();
     setBusy("Sending... please wait");
     let j: { ok: boolean; error?: string; url?: string; bookingId?: string; ref?: string; upload?: string };
     try {
@@ -138,6 +171,149 @@ export default function BookingForm() {
     window.location.href = j.url!;
   }
 
+  // ---------- In-store (staff) flow ----------
+  function customerFinished() {
+    setErr("");
+    const m = customerMissing();
+    if (m.length) { setMiss(m); return; }
+    setLocked(true); setEditing(false);
+    setTimeout(() => staffRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
+
+  async function book() {
+    if (!cfg || !b) return;
+    setErr("");
+    const m = customerMissing();
+    if (!payM) m.push("Pay Cash or Pay Zelle");
+    if (!(Number(pay.amount) > 0)) m.push("Amount received");
+    if (!pay.date) m.push("Date received");
+    if (!pay.by.trim()) m.push("Received by (your name)");
+    if (!receipt) m.push(payM === "zelle" ? "Screenshot of the Zelle payment" : "Photo of the receipt");
+    if (m.length) { setMiss(m); return; }
+    const form = customerPayload();
+    const pm = payM as PayMethod;
+    const call = async (url: string, init: RequestInit) => {
+      const r = await fetch(url, init);
+      const j = await r.json().catch(() => ({ ok: false, error: "server" }));
+      if (r.status === 401) { setNeedLogin(true); throw new Error("login"); }
+      return j as { ok: boolean; error?: string; [k: string]: unknown };
+    };
+    try {
+      setBusy("Booking... please wait");
+      const st = await call("/api/staff/instore/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ form, pay: { method: pm, amount: pay.amount, date: pay.date, by: pay.by } }) });
+      if (!st.ok) {
+        setBusy("");
+        if (st.error === "slot_full") { setErr("Sorry, that time slot is now full. Tap \"Edit customer info\" and pick another time."); loadAv(); }
+        else setErr(`Could not book (${st.error}). Please try again.`);
+        return;
+      }
+      const ref = String(st.ref), key = String(st.upload), id = String(st.bookingId);
+      const up = async (kind: string, body: Blob | Uint8Array, type: string) => {
+        const j = await call(`/api/staff/instore/upload?ref=${ref}&k=${key}&kind=${kind}`, { method: "PUT", headers: { "content-type": type }, body: body as BodyInit });
+        if (!j.ok) throw new Error(`${kind}: ${j.error}`);
+      };
+      setBusy("Making the reservation form...");
+      const { buildFormPdf, buildQuotePdf } = await import("@/lib/booking/pdf");
+      const nowEt = new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "");
+      const pd = { ...form, bookingId: id, submitted_at: nowEt, pay: { method: pm, amountCents: Math.round(Number(pay.amount) * 100), date: `${pay.date.slice(5, 7)}/${pay.date.slice(8)}/${pay.date.slice(0, 4)}`, by: pay.by.trim() } } as unknown as Parameters<typeof buildFormPdf>[2];
+      pd.theme = themeLater && !isBasic ? "Pick later" : pd.theme;
+      let formPdf: Uint8Array | null = null;
+      if (cfg.hasTemplate) {
+        const tpl = await (await fetch("/api/book/template")).arrayBuffer();
+        formPdf = await buildFormPdf(tpl, b as StoreSettings["booking"], pd, c.phone);
+      }
+      const qpdf = await buildQuotePdf(b as StoreSettings["booking"], pd, c, label(time));
+      setBusy("Saving files...");
+      if (formPdf) await up("form", formPdf, "application/pdf");
+      await up("quote", qpdf, "application/pdf");
+      await up("receipt", receipt!, receipt!.type || "image/jpeg");
+      for (const f of extras) await up("extra", f, f.type || "application/octet-stream");
+      setBusy("Putting it on the calendar and e-mailing the parent...");
+      const fin = await call("/api/staff/instore/finish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ref, k: key }) });
+      setBusy("");
+      if (!fin.ok) {
+        if (fin.error === "slot_full") { setErr("Sorry, that time slot just filled up. Tap \"Edit customer info\", pick another time and tap Book again."); loadAv(); }
+        else setErr(`Could not finish the booking (${fin.error}). Tap Book again.`);
+        return;
+      }
+      const url = formPdf ? URL.createObjectURL(new Blob([formPdf as BlobPart], { type: "application/pdf" })) : "";
+      setDone({ id, pdf: url, mailed: fin.mailed !== false });
+      if (url) printPdf(url);
+    } catch (x) {
+      setBusy("");
+      if ((x as Error).message !== "login") setErr(`Something went wrong: ${(x as Error).message}. Please try again.`);
+    }
+  }
+
+  function printPdf(url: string) {
+    // Print the form only (not the quote). Hidden frame first; the button below opens it if the iPad blocks that.
+    try {
+      const f = document.createElement("iframe");
+      f.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
+      f.src = url;
+      f.onload = () => { try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { /* blocked */ } };
+      document.body.appendChild(f);
+    } catch { /* ignore */ }
+  }
+
+  const pickExtras = (fl: FileList | null) => {
+    const add = Array.from(fl ?? []);
+    const bad = add.find((f) => f.type === "application/pdf" && f.size > 8_000_000);
+    if (bad) { setErr(`${bad.name} is too big (PDF max 8 MB).`); return; }
+    setExtras((o) => [...o, ...add].slice(0, 5));
+  };
+
+  function staffPart() {
+    if (!b) return null;
+    if (done) return (
+      <div className="thanks">
+        <h2>Booked! {done.id}</h2>
+        <p>The party is on the calendar as <b>confirmed</b> ({payM === "zelle" ? "purple, Zelle" : "green, cash"}).{done.mailed ? " The parent was e-mailed the form and the quote." : " The e-mail to the parent did not go out; please check the store inbox."}</p>
+        {done.pdf && <p><a className="send" style={{ display: "inline-block", textDecoration: "none", maxWidth: 320 }} href={done.pdf} target="_blank" rel="noreferrer">Print the reservation form</a></p>}
+        <p><button type="button" className="send" style={{ background: "#555", maxWidth: 320 }} onClick={() => window.location.reload()}>Start a new booking</button></p>
+      </div>
+    );
+    if (!locked) return (<>
+      {err && <div className="err">{err}</div>}
+      <button type="button" className="send" onClick={customerFinished}>Customer: tap here when finished</button>
+    </>);
+    const lab = payM === "zelle" ? "Zelle" : "Cash";
+    return (
+      <div ref={staffRef} className="staffbox" style={{ border: "2px solid #31306D", borderRadius: 12, padding: 14, marginTop: 18, background: "#f6f6fb" }}>
+        <h2 style={{ marginTop: 0 }}>Staff only</h2>
+        <p className="note">Please hand the iPad back to staff. Customer answers are locked.</p>
+        <button type="button" className="send" style={{ background: editing ? "#1f8c3d" : "#777", margin: "6px 0" }} onClick={() => setEditing((x) => !x)}>
+          {editing ? "Done editing (lock customer info)" : "Edit customer info"}
+        </button>
+        {editing && <p className="note">Customer info is unlocked above (date/time, details, package, add-ons). Initials and signatures can&apos;t be changed.</p>}
+        <div style={{ display: "flex", gap: 10, margin: "10px 0" }}>
+          {(["cash", "zelle"] as const).map((m) => (
+            <button type="button" key={m} className="send" style={{ margin: 0, background: payM === m ? (m === "zelle" ? "#6a2fa0" : "#1f8c3d") : "#bbb" }} onClick={() => { setPayM(m); setReceipt(null); }}>
+              Pay {m === "zelle" ? "Zelle" : "Cash"}
+            </button>
+          ))}
+        </div>
+        {payM && (<>
+          {payM === "zelle" && <p className="note">Look at the parent&apos;s phone and check the money went to the store&apos;s Zelle before booking.</p>}
+          <div className="row">
+            <div><label>Amount received ($) *</label><input type="number" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></div>
+            <div><label>Date received *</label><input type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></div>
+          </div>
+          <label>Received by (your name) *</label>
+          <input type="text" maxLength={60} value={pay.by} onChange={(e) => setPay({ ...pay, by: e.target.value })} placeholder="Your name" />
+          <label>{payM === "zelle" ? "Screenshot of the Zelle payment *" : "Photo of the receipt *"}</label>
+          <input key={payM} type="file" accept="image/*" {...(payM === "cash" ? { capture: "environment" as const } : {})} onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />
+          {receipt && <p className="note">{lab} proof: {receipt.name}</p>}
+          <label>Additional documents (optional, up to 5 photos or PDFs, PDF max 8 MB)</label>
+          <input type="file" accept="image/*,application/pdf" multiple disabled={extras.length >= 5} onChange={(e) => { pickExtras(e.target.files); e.target.value = ""; }} />
+          {extras.length > 0 && <p className="note">{extras.map((f, i) => <span key={i}>{f.name} <button type="button" onClick={() => setExtras((o) => o.filter((_, j) => j !== i))}>remove</button><br /></span>)}</p>}
+        </>)}
+        {err && <div className="err">{err}</div>}
+        <button type="button" className="send" disabled={!!busy || !payM} onClick={book}>{busy || (payM ? `Book (${lab} deposit)` : "Book")}</button>
+      </div>
+    );
+  }
+
   const ym = months[mi] ?? "";
   const [y, mo] = ym ? ym.split("-").map(Number) : [0, 1];
   const first = ym ? new Date(y, mo - 1, 1).getDay() : 0, nDays = ym ? new Date(y, mo, 0).getDate() : 0;
@@ -150,14 +326,20 @@ export default function BookingForm() {
           {cfg.contact.homeUrl ? <a href={cfg.contact.homeUrl} title={`${cfg.name} home page`}>{logo}</a> : logo}
         </div>
         <h1>{cfg.name.replace(/^Angel Land\s+/, "")} - Birthday Party <span>Reservation</span> Form</h1>
-        {cfg.test && <div className="test"><b>TEST MODE.</b> Payments use Stripe test cards (no real money). Everything goes to the test Google account (its calendar and e-mail), not the real party calendar or customers.</div>}
+        {cfg.test && <div className="test"><b>TEST MODE.</b> {staff ? "Bookings" : "Payments use Stripe test cards (no real money). Everything"} go{staff ? "" : "es"} to the test Google account (its calendar and e-mail), not the real party calendar or customers.</div>}
+        {staff ? (
+          <div className="paid"><b>In-store booking (deposit paid at the desk in cash or by Zelle).</b> The parent fills in the form, initials and signs, then taps &quot;Customer: tap here when finished&quot; and hands the iPad back. Staff then record the payment and tap Book.{av?.user ? <span style={{ display: "block", fontSize: 13, color: "#555", marginTop: 4 }}>Signed in as {av.user}</span> : null}</div>
+        ) : (<>
         <div className="paid">Pay your <b>{usd(b.depositCents)} deposit by credit or debit card</b>. A {b.cardFeePercent}% booking fee applies (<b>{usd(cfg.cardTotalCents)} total</b>). To avoid the fee, you can also book in person at {cfg.name} and pay the {usd(b.depositCents)} deposit in cash or by Zelle. After you fill in the form you will go to Stripe&apos;s secure payment page.</div>
         <div className="warn">Paying the deposit does <b>not</b> confirm your booking yet. Your booking stays <b>pending</b> until you receive our confirmation e-mail (within {b.confirmWithinHours} hours). Please do not send out invitations until then.</div>
+        </>)}
 
         <form onSubmit={submit} noValidate>
+          <fieldset disabled={(locked && !editing) || !!done} style={FS}>
           <input type="text" name="website" tabIndex={-1} autoComplete="off" style={{ display: "none" }} onChange={set("website")} />
           <h2>Party Information</h2>
-          <p className="note">Pick an open date (pink), then a time. Online booking is for parties more than {b.minDaysAhead} days away &mdash; for sooner dates please e-mail <b>{c.email}</b> or call <b>{c.phone}</b>.</p>
+          {staff ? <p className="note">Pick an open date (pink), then a time. Full time slots say &quot;Unavailable&quot;; closed days don&apos;t show.</p>
+            : <p className="note">Pick an open date (pink), then a time. Online booking is for parties more than {b.minDaysAhead} days away &mdash; for sooner dates please e-mail <b>{c.email}</b> or call <b>{c.phone}</b>.</p>}
           <div className="cal">
             <div className="calhd">
               <button type="button" aria-label="Previous month" disabled={mi === 0} onClick={() => setMi(mi - 1)}>&#8249;</button>
@@ -255,11 +437,16 @@ export default function BookingForm() {
               : (<>Package: <i>pick one above</i><br />Balance due on the day of the party: &mdash;</>)}
           </div>
 
+          </fieldset>
+          <fieldset disabled={locked || !!done} style={FS}>
           <h2>Deposit info</h2>
+          {staff ? <p>Deposit paid in person, in cash or by Zelle: <b>{usd(b.depositCents)}</b></p> : (
           <p>Deposit paid by credit/debit card: <b>{usd(b.depositCents)} + {b.cardFeePercent}% booking fee = {usd(cfg.cardTotalCents)}</b><br />
-            <span style={{ fontSize: 13, color: "#555" }}>To avoid the booking fee, you can also book in person at {cfg.name} and pay the {usd(b.depositCents)} deposit in cash or by Zelle.</span></p>
-          <div className="terms">{b.nonRefundableText} The deposit must be paid by credit or debit card (a {b.cardFeePercent}% booking fee applies; you can avoid the fee by booking in person and paying in cash or by Zelle). The remaining balance must be paid in full prior to the event, failure to do so may result in the cancellation of your reservation, with the deposit being forfeited.<br /><br />Any additional services requested will be billed separately on the day of the event.</div>
-          <SignatureBox ref={sig2} label="Signature — I understand the deposit is non-refundable *" date={signedDate} height={120} />
+            <span style={{ fontSize: 13, color: "#555" }}>To avoid the booking fee, you can also book in person at {cfg.name} and pay the {usd(b.depositCents)} deposit in cash or by Zelle.</span></p>)}
+          <div className="terms">{b.nonRefundableText} {staff ? "The deposit is paid in person, in cash or by Zelle." : `The deposit must be paid by credit or debit card (a ${b.cardFeePercent}% booking fee applies; you can avoid the fee by booking in person and paying in cash or by Zelle).`} The remaining balance must be paid in full prior to the event, failure to do so may result in the cancellation of your reservation, with the deposit being forfeited.<br /><br />Any additional services requested will be billed separately on the day of the event.</div>
+          <div style={{ pointerEvents: locked || done ? "none" : undefined, opacity: locked ? 0.85 : 1 }}>
+            <SignatureBox ref={sig2} label="Signature — I understand the deposit is non-refundable *" date={signedDate} height={120} />
+          </div>
 
           <h2>Please initial each item</h2>
           {b.policies.map((t, i) => (
@@ -276,7 +463,11 @@ export default function BookingForm() {
           <h2>Signature</h2>
           <label>Parent/Guardian Name *</label>
           <input type="text" value={v.parent_name_p2 ?? ""} onChange={set("parent_name_p2")} />
-          <SignatureBox ref={sig1} label="Signature (draw with your finger or mouse)" date={signedDate} />
+          <div style={{ pointerEvents: locked || done ? "none" : undefined, opacity: locked ? 0.85 : 1 }}>
+            <SignatureBox ref={sig1} label="Signature (draw with your finger or mouse)" date={signedDate} />
+          </div>
+          </fieldset>
+          {staff ? staffPart() : (<>
           <div className="warn">Paying the deposit does <b>not</b> confirm your booking yet. Your booking stays <b>pending</b> until you receive our confirmation e-mail (within {b.confirmWithinHours} hours). Please do not send out invitations until then.</div>
           {err && <div className="err">{err}</div>}
           {payUrl ? (
@@ -285,6 +476,7 @@ export default function BookingForm() {
           ) : (
             <button type="submit" className="send" disabled={!!busy}>{busy || sendTxt}</button>
           )}
+          </>)}
           <p className="note" style={{ textAlign: "center" }}>Questions? Call {c.phone} or e-mail {c.email}</p>
         </form>
       </div>

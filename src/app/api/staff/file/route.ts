@@ -10,10 +10,23 @@ export async function GET(request: Request) {
   const u = new URL(request.url), b = u.searchParams.get("b") ?? "", f = u.searchParams.get("f") ?? "";
   if (u.searchParams.get("k") !== (await linkKey("file", b))) return fail("bad key", 403);
   const row = await findByCode(db, store, b);
-  const key = (row?.details as BookingDetails | undefined)?.files?.[f as "form"];
+  const files = (row?.details as BookingDetails | undefined)?.files;
+  if (f === "list") {
+    const out: { f: string; label: string }[] = [];
+    if (files?.form) out.push({ f: "form", label: "Reservation form (PDF)" });
+    if (files?.quote) out.push({ f: "quote", label: "Price quote (PDF)" });
+    if (files?.receipt) out.push({ f: "receipt", label: (row?.details as BookingDetails).pay?.method === "zelle" ? "Zelle screenshot" : "Cash receipt" });
+    (files?.extra ?? []).forEach((_, i) => out.push({ f: `extra${i + 1}`, label: `Extra document ${i + 1}` }));
+    if (files?.sig1) out.push({ f: "sig1", label: "Signature - form" });
+    if (files?.sig2) out.push({ f: "sig2", label: "Signature - deposit non-refundable" });
+    return Response.json({ ok: true, files: out }, { headers: { "cache-control": "private, no-store" } });
+  }
+  const ex = /^extra(\d)$/.exec(f);
+  const key = ex ? files?.extra?.[Number(ex[1]) - 1] : ["form", "quote", "sig1", "sig2", "receipt"].includes(f) ? files?.[f as "form"] : undefined;
   if (!key) return fail("not found", 404);
   const res = await getObject(key);
   if (!res.ok) return fail("not found", 404);
-  const name = `${f === "quote" ? "Quote" : f === "form" ? "Reservation Form" : "Signature"} - ${b}.${key.split(".").pop()}`;
+  const label = f === "quote" ? "Quote" : f === "form" ? "Reservation Form" : f === "receipt" ? "Receipt" : ex ? `Extra doc ${ex[1]}` : "Signature";
+  const name = `${label} - ${b}.${key.split(".").pop()}`;
   return new Response(res.body, { headers: { "content-type": res.headers.get("content-type") ?? "application/octet-stream", "content-disposition": `inline; filename="${name}"`, "cache-control": "private, no-store" } });
 }

@@ -1,22 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
 
-// Staff link from the calendar event and the weha@ e-mail: the booking's files.
+// Staff link from the calendar event and the store e-mail: the booking's files.
 export default function Files() {
   const [q, setQ] = useState("");
   const [b, setB] = useState("");
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address bar
-  useEffect(() => { const p = new URLSearchParams(location.search); setB(p.get("b") ?? ""); setQ(`b=${encodeURIComponent(p.get("b") ?? "")}&k=${encodeURIComponent(p.get("k") ?? "")}`); }, []);
+  const [list, setList] = useState<{ f: string; label: string }[] | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(location.search), qq = `b=${encodeURIComponent(p.get("b") ?? "")}&k=${encodeURIComponent(p.get("k") ?? "")}`;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address bar
+    setB(p.get("b") ?? ""); setQ(qq);
+    fetch(`/api/staff/file?${qq}&f=list`).then((r) => r.json()).then((j) => setList(j.ok ? j.files : [])).catch(() => setList([]));
+  }, []);
   if (!q) return null;
-  const f = (x: string, label: string) => <li><a href={`/api/staff/file?${q}&f=${x}`} target="_blank" rel="noreferrer">{label}</a></li>;
   return (
     <div className="bk"><div className="in">
       <h2>Booking {b}</h2>
+      {!list && <p>Loading&hellip;</p>}
+      {list && !list.length && <p>No files found for this link.</p>}
       <ul style={{ fontSize: 18, lineHeight: 2 }}>
-        {f("form", "Reservation form (PDF)")}
-        {f("quote", "Price quote (PDF)")}
-        {f("sig1", "Signature - form")}
-        {f("sig2", "Signature - deposit non-refundable")}
+        {list?.map((x) => <li key={x.f}><a href={`/api/staff/file?${q}&f=${x.f}`} target="_blank" rel="noreferrer">{x.label}</a></li>)}
       </ul>
     </div></div>
   );

@@ -20,7 +20,7 @@ import { bookingLinks, renderBooking, refreshSafe } from "./evdesc";
 type Row = typeof bookings.$inferSelect;
 type SigKind = "confirm" | "decline" | "upload" | "file" | "print";
 export const linkKey = async (kind: SigKind, code: string) => (await sign(`${kind}:${code}`)).slice(0, 24);
-const linksFor = (origin: string, code: string) => bookingLinks(origin, code, linkKey);
+export const linksFor = (origin: string, code: string) => bookingLinks(origin, code, linkKey);
 
 /** Parent's guest list link + staff print sheet link, made once when the booking is made. */
 export async function ensureGuestLinks(d: BookingDetails, origin: string, code: string) {
@@ -37,7 +37,7 @@ function bad(msg: string, code = "bad") {
   return Object.assign(new Error(msg), { code });
 }
 
-function calTitle(s: Store["settings"], d: BookingDetails) {
+export function calTitle(s: Store["settings"], d: BookingDetails) {
   const kids = d.approx_children || String(10 + (Number(d.additional_kids) || 0));
   const prm = /premium/i.test(pkgName(s, d.package)) ? "Prm" : "Bsc";
   return [d.child_name, kids, prm, d.theme].filter(Boolean).join(" ");

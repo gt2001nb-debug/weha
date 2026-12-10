@@ -40,7 +40,10 @@ export type BookingDetails = Omit<BookingForm, "signature_png" | "signature2_png
   deposit_notes?: string;
   overbooked?: boolean;
   test?: boolean;
-  files?: { form?: string; quote?: string; sig1?: string; sig2?: string };
+  files?: { form?: string; quote?: string; sig1?: string; sig2?: string; receipt?: string; extra?: string[] };
+  /** In-store bookings: deposit paid at the desk. */
+  pay?: { method: "cash" | "zelle"; amountCents: number; date: string; by: string };
+  staff_account?: string;
   upload_key?: string;
   emails?: { customer?: string; staff?: string };
   confirmed_by?: string;

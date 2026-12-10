@@ -50,12 +50,16 @@ export function renderBooking(store: Store, row: Row, links: Links, now = new Da
   L.push("<b>PROGRESS</b>");
   const paidDay = d.paid_at ?? ymd(row.createdAt, tz);
   const amt = d.amount_cents ? money(d.amount_cents) : "";
-  L.push(row.status === "awaiting_payment" || row.status === "finishing"
+  const pay = d.pay;
+  if (pay) L.push(`✓ ${md(paidDay)} Booked in store, ${money(pay.amountCents)} ${pay.method === "zelle" ? "Zelle" : "cash"} received by ${esc(pay.by)}`);
+  else L.push(row.status === "awaiting_payment" || row.status === "finishing"
     ? "○ Booked online, deposit not paid yet"
     : `✓ ${md(paidDay)} Booked online, ${amt ? amt + " " : ""}card deposit paid`);
   const declined = row.status === "declined";
   if (declined) {
     L.push(`✗ ${esc((d.declined_at ?? "").split(" ")[0].split("/").slice(0, 2).join("/"))} Not available by ${esc(d.declined_by ?? "staff")}`);
+  } else if (row.status === "confirmed" && pay) {
+    L.push(`✓ ${md(paidDay)} Confirmed in store`);
   } else if (row.status === "confirmed") {
     const cd = (d.confirmed_at ?? "").split(" ")[0].split("/").slice(0, 2).join("/");
     L.push(`✓ ${esc(cd)} Confirmed by ${esc(d.confirmed_by ?? "staff")}`);
@@ -104,6 +108,8 @@ export function renderBooking(store: Store, row: Row, links: Links, now = new Da
   const f: string[] = [];
   if (d.files?.form && links.form) f.push(a(links.form, "Reservation form"));
   if (d.files?.quote && links.quote) f.push(a(links.quote, "Price quote"));
+  if (d.files?.receipt && links.quote) f.push(a(links.quote.replace(/f=quote$/, "f=receipt"), pay?.method === "zelle" ? "Zelle screenshot" : "Cash receipt"));
+  (d.files?.extra ?? []).forEach((_, i) => { if (links.quote) f.push(a(links.quote.replace(/f=quote$/, `f=extra${i + 1}`), `Extra doc ${i + 1}`)); });
   f.push(a(links.files, "All booking files"));
   L.push(f.join(" · "));
   L.push(SEP);
