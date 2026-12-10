@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db/client";
-import { storeConnections } from "@/lib/db/schema";
+import { storeConnections, stores } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { exchangeCode } from "@/lib/google/auth";
 import { sign } from "@/lib/auth/admin";
 
@@ -20,8 +21,14 @@ export async function GET(request: Request) {
   let account: string | null = null;
   try { account = JSON.parse(atob(t.id_token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email ?? null; } catch {}
 
+  const db = getDb();
+  const store = (await db.select().from(stores).where(eq(stores.id, storeId)).limit(1))[0];
+  const expected = store?.settings.contact.email.toLowerCase();
+  if (!account || account.toLowerCase() !== expected)
+    return page(`Please sign in as <b>${expected}</b> (you used ${account ?? "an unknown account"}). Nothing was saved.`, 403);
+
   const values = { storeId, provider: "google", account, scopes: t.scope ?? null, refreshToken: t.refresh_token, updatedAt: new Date() };
-  await getDb().insert(storeConnections).values(values)
+  await db.insert(storeConnections).values(values)
     .onConflictDoUpdate({ target: [storeConnections.storeId, storeConnections.provider], set: values });
   return page(`Google connected${account ? ` as <b>${account}</b>` : ""}. You can close this page.`);
 }

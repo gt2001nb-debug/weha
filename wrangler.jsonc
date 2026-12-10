@@ -13,9 +13,10 @@
   "triggers": { "crons": ["30 9 * * *"] },
   "vars": {
     "DEFAULT_STORE": "weha",
+    // Public id of the Google login client (not a secret; it appears in Google sign-in links).
+    "GOOGLE_CLIENT_ID": "324793688407-e4ig50thj4aujm9piucf33d8cp3cs0le.apps.googleusercontent.com",
     "JOB_HOSTS": "weha.summer-dust-930f.workers.dev"
   }
   // Secrets (set in the Cloudflare dashboard or `wrangler secret put`, never here):
-  // JOB_SECRET, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY,
-  // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN
+  // GOOGLE_CLIENT_SECRET (required). Optional: JOB_SECRET (else derived from the Google secret).
 }

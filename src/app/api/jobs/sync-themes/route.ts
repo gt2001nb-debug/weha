@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/auth/admin";
 
 // Called by a scheduler (Cloudflare Cron today, Vercel Cron or any cron later).
 export async function POST(request: Request) {
-  if (!isAdmin(request)) return new Response("Unauthorized", { status: 401 });
+  if (!(await isAdmin(request))) return new Response("Unauthorized", { status: 401 });
   const db = getDb();
   const store = await storeForHost(db, request.headers.get("host"));
   if (!store) return Response.json({ error: "unknown store" }, { status: 404 });
