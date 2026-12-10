@@ -28,3 +28,7 @@ npm run cf:preview          # build for Cloudflare and run locally
 npm run cf:deploy           # deploy to Cloudflare
 ```
 Secrets are never committed; see `.env.example` and the list in `wrangler.jsonc`.
+
+## Cloudflare Workers Builds (auto-deploy on every push to main)
+- Build command: `npx opennextjs-cloudflare build`
+- Deploy command: `npm run cf:ci-deploy` (applies D1 migrations, updates WeHa settings, deploys)

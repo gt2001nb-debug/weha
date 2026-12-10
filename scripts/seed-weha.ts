@@ -41,7 +41,7 @@ const settings = StoreSettings.parse({
   },
 });
 
-const hosts = (process.env.WEHA_HOSTS ?? "westhartford.angellandstc.com,localhost").split(",").map((h) => h.trim());
+const hosts = (process.env.WEHA_HOSTS ?? "westhartford.angellandstc.com,weha.summer-dust-930f.workers.dev,localhost").split(",").map((h) => h.trim());
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const now = Math.floor(Date.now() / 1000);
 const json = JSON.stringify(settings);

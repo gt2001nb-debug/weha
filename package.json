@@ -15,7 +15,8 @@
     "db:migrate:local": "wrangler d1 migrations apply weha --local",
     "db:migrate:remote": "wrangler d1 migrations apply weha --remote",
     "db:seed:local": "tsx scripts/seed-weha.ts > .wrangler/seed.sql && wrangler d1 execute weha --local --file .wrangler/seed.sql",
-    "db:seed:remote": "tsx scripts/seed-weha.ts > .wrangler/seed.sql && wrangler d1 execute weha --remote --file .wrangler/seed.sql"
+    "db:seed:remote": "tsx scripts/seed-weha.ts > .wrangler/seed.sql && wrangler d1 execute weha --remote --file .wrangler/seed.sql",
+    "cf:ci-deploy": "mkdir -p .wrangler && npm run db:migrate:remote && npm run db:seed:remote && wrangler deploy"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",
