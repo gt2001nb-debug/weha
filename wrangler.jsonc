@@ -8,6 +8,8 @@
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "weha" }],
   // Database: Cloudflare D1. Fill database_id after creating the "weha" database.
   "d1_databases": [{ "binding": "DB", "database_name": "weha", "database_id": "a30e9549-e1b8-4cf5-89f6-57abced8386d", "migrations_dir": "drizzle" }],
+  // Files (theme pictures, booking PDFs): R2 bucket, used through the FILES binding.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "weha-files" }],
   "triggers": { "crons": ["30 9 * * *"] },
   "vars": {
     "DEFAULT_STORE": "weha",
