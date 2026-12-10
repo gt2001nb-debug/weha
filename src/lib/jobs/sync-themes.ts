@@ -3,7 +3,7 @@ import type { Db } from "../db/client";
 import { themePhotos, jobRuns } from "../db/schema";
 import type { Store } from "../store";
 import { googleAccessToken } from "../google/auth";
-import { listFolderImages, downloadFile, findFolderByName } from "../google/drive";
+import { listFolderImages, downloadWebImage, findFolderByName } from "../google/drive";
 import { putObject, deleteObject } from "../storage";
 
 // Copies new/changed pictures from the store's Drive folder into object storage.
@@ -20,21 +20,26 @@ export async function syncThemes(db: Db, store: Store, batch = 15) {
 
   const existing = await db.select().from(themePhotos).where(eq(themePhotos.storeId, store.id));
   const byId = new Map(existing.map((p) => [p.sourceId, p]));
-  const todo = files.filter((f) => byId.get(f.id)?.sourceModified !== f.modifiedTime);
+  // VERSION changes when the copy format changes, so every picture is copied again.
+  const VERSION = "web1600";
+  const stamp = (f: { modifiedTime: string }) => `${f.modifiedTime}|${VERSION}`;
+  const todo = files.filter((f) => byId.get(f.id)?.sourceModified !== stamp(f));
   const order = new Map(files.map((f, i) => [f.id, i]));
 
   let copied = 0;
   for (const f of todo.slice(0, batch)) {
-    const ext = (f.name.match(/\.[a-z0-9]+$/i)?.[0] ?? "").toLowerCase();
-    const key = `${store.slug}/themes/${f.id}${ext}`;
-    await putObject(key, await downloadFile(token, f.id), f.mimeType);
+    const img = await downloadWebImage(token, f);
+    const key = `${store.slug}/themes/${f.id}.jpg`;
+    const old = byId.get(f.id);
+    await putObject(key, img.body, img.contentType);
+    if (old && old.storageKey !== key) await deleteObject(old.storageKey).catch(() => {});
     const values = {
       storeId: store.id,
       sourceId: f.id,
-      sourceModified: f.modifiedTime,
+      sourceModified: stamp(f),
       title: f.name.replace(/\.[^.]+$/, "").replace(/_+/g, " ").trim(),
       storageKey: key,
-      contentType: f.mimeType,
+      contentType: img.contentType,
       width: f.imageMediaMetadata?.width ?? null,
       height: f.imageMediaMetadata?.height ?? null,
       sortOrder: order.get(f.id) ?? 0,

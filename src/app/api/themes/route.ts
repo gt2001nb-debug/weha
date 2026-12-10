@@ -15,6 +15,7 @@ export async function GET(request: Request) {
       key: themePhotos.storageKey,
       w: themePhotos.width,
       h: themePhotos.height,
+      v: themePhotos.sourceModified,
     })
     .from(themePhotos)
     .where(and(eq(themePhotos.storeId, store.id), eq(themePhotos.active, true)))
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
       branding: s.branding,
       title: s.themes.title,
       subtitle: s.themes.subtitle,
-      photos: photos.map((p) => ({ ...p, src: `/files/${p.key}` })),
+      photos: photos.map(({ v, ...p }) => ({ ...p, src: `/files/${p.key}?v=${encodeURIComponent(v)}` })),
     },
     { headers: { "cache-control": "public, max-age=300" } },
   );

@@ -3,6 +3,7 @@ export type DriveImage = {
   name: string;
   mimeType: string;
   modifiedTime: string;
+  thumbnailLink?: string;
   imageMediaMetadata?: { width?: number; height?: number };
 };
 
@@ -14,7 +15,7 @@ export async function listFolderImages(token: string, folderId: string): Promise
     const q = `'${folderId}' in parents and trashed = false and mimeType contains 'image/'`;
     const params = new URLSearchParams({
       q,
-      fields: "nextPageToken, files(id,name,mimeType,modifiedTime,imageMediaMetadata(width,height))",
+      fields: "nextPageToken, files(id,name,mimeType,modifiedTime,thumbnailLink,imageMediaMetadata(width,height))",
       pageSize: "200",
       orderBy: "name",
       supportsAllDrives: "true",
@@ -48,4 +49,17 @@ export async function findFolderByName(token: string, name: string): Promise<str
   if (!res.ok) throw new Error(`Drive search: ${res.status}`);
   const j = (await res.json()) as { files: { id: string }[] };
   return j.files[0]?.id ?? null;
+}
+
+// A web-friendly JPEG of an image (works for iPhone HEIC too), longest side `size` px.
+// Falls back to the original file if Drive has no preview.
+export async function downloadWebImage(
+  token: string, f: DriveImage, size = 1600,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  if (f.thumbnailLink) {
+    const url = f.thumbnailLink.replace(/=s\d+(-[a-z]+)?$/, `=s${size}`);
+    const res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    if (res.ok) return { body: await res.arrayBuffer(), contentType: res.headers.get("content-type") ?? "image/jpeg" };
+  }
+  return { body: await downloadFile(token, f.id), contentType: f.mimeType };
 }
