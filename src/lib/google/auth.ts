@@ -50,14 +50,14 @@ export async function exchangeCode(code: string, redirectUri: string) {
 }
 
 // Access token for the store's Google account from its saved refresh token.
-export async function googleAccessToken(db: Db, storeId: string): Promise<string> {
+export async function googleAccessToken(db: Db, storeId: string, provider = "google"): Promise<string> {
   const c = client();
   const row = (
     await db.select().from(storeConnections)
-      .where(and(eq(storeConnections.storeId, storeId), eq(storeConnections.provider, "google"))).limit(1)
+      .where(and(eq(storeConnections.storeId, storeId), eq(storeConnections.provider, provider))).limit(1)
   )[0];
-  const refresh = row?.refreshToken ?? getEnv().GOOGLE_REFRESH_TOKEN;
-  if (!refresh) throw new Error("Google account is not connected yet");
+  const refresh = row?.refreshToken ?? (provider === "google" ? getEnv().GOOGLE_REFRESH_TOKEN : undefined);
+  if (!refresh) throw new Error(`Google account is not connected yet (${provider})`);
   const j = await tokenRequest({ client_id: c.id, client_secret: c.secret, refresh_token: refresh, grant_type: "refresh_token" });
   if (!j.access_token) throw new Error(`Google token error: ${j.error ?? "unknown"}`);
   return j.access_token;

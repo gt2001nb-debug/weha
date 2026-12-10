@@ -4,10 +4,10 @@ import { and, eq, lt } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { bookings, jobRuns } from "../db/schema";
 import type { Store } from "../store";
-import { googleAccessToken } from "../google/auth";
+import { bookingAccount } from "./account";
 import { insertEvent, getEvent, patchEvent, deleteEvent, listEvents, type CalEvent } from "../google/calendar";
 import { sendMail, type Attachment } from "../google/gmail";
-import { stripe, stripeTestMode, type CheckoutSession } from "../stripe";
+import { stripe, type CheckoutSession } from "../stripe";
 import { putObject, getObject } from "../storage";
 import { sign } from "../auth/admin";
 import { BookingForm, type BookingDetails } from "./types";
@@ -41,16 +41,17 @@ export async function startCardBooking(db: Db, store: Store, input: unknown, ori
   const w = bookingWindow(s);
   if (f.party_date < w.first) throw bad("too soon", "too_soon");
   if (f.party_date > w.last) throw bad("too far", "too_far");
-  const token = await googleAccessToken(db, store.id);
-  if ((await slotUsed(s, token, f.party_date, f.party_time)) >= b.roomsPerSlot) throw bad("slot full", "slot_full");
+  const acct = await bookingAccount(db, store);
+  const token = acct.token;
+  if ((await slotUsed(s, token, acct.calendarId, f.party_date, f.party_time)) >= b.roomsPerSlot) throw bad("slot full", "slot_full");
 
   // Booking ID now, so the PDFs made in the browser can show it. IDs handed to
   // other unpaid sessions in the last 2 hours count as taken.
   const recent = await db.select({ c: bookings.bookingCode }).from(bookings)
     .where(and(eq(bookings.storeId, store.id), eq(bookings.status, "awaiting_payment"), eq(bookings.partyDate, f.party_date)));
-  const code = await uniqueBookingId(s, token, f.party_date, f.party_time, f.child_name, recent.map((r) => r.c));
+  const code = await uniqueBookingId(s, token, acct.calendarId, f.party_date, f.party_time, f.child_name, recent.map((r) => r.c));
 
-  const test = stripeTestMode();
+  const test = acct.test;
   const id = crypto.randomUUID();
   const { signature_png, signature2_png, website: _w, ...rest } = f;
   void _w;
@@ -132,11 +133,12 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
   const s = store.settings, d = row.details as BookingDetails;
   const log: string[] = [];
   try {
-    const token = await googleAccessToken(db, store.id);
+    const acct = await bookingAccount(db, store, !!d.test);
+    const token = acct.token;
     d.amount_cents = sess.amount_total;
     d.payment_intent = sess.payment_intent ?? undefined;
     d.deposit_notes = `Card ${money(sess.amount_total)} paid via Stripe (${sess.payment_intent ?? sess.id})${d.test ? " - TEST MODE" : ""}`;
-    d.overbooked = (await slotUsed(s, token, row.partyDate, row.slotStart)) >= s.booking.roomsPerSlot;
+    d.overbooked = (await slotUsed(s, token, acct.calendarId, row.partyDate, row.slotStart)) >= s.booking.roomsPerSlot;
 
     const r = slotRange(s, row.partyDate, row.slotStart);
     const title = `${d.test ? "TEST " : ""}${d.overbooked ? "OVERBOOKED " : ""}PENDING ${calTitle(s, d)}`;
@@ -144,7 +146,7 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
     const desc = `Booking ID: ${row.bookingCode}\nBooked online, deposit PAID by card - NOT confirmed yet. ${d.deposit_notes}` +
       "\nCheck the calendar, then tap the green Confirm button in the weha@ e-mail (it removes PENDING, turns this green and e-mails the customer), or the red Not available button if the slot cannot be given (it deletes this event and e-mails the customer)." +
       `\nParent: ${d.parent_name}\nPhone: ${d.best_number}\nE-mail: ${d.email}\nTheme: ${d.theme}\nBooking files (form, quote): ${files}`;
-    const ev = await insertEvent(token, s.booking.calendarId, {
+    const ev = await insertEvent(token, acct.calendarId, {
       summary: title, description: desc, colorId: "8",
       start: { dateTime: r.start.toISOString(), timeZone: s.timeZone } as CalEvent["start"],
       end: { dateTime: r.end.toISOString(), timeZone: s.timeZone } as CalEvent["end"],
@@ -152,8 +154,8 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
     log.push(`calendar ${ev.id}`);
     await db.update(bookings).set({ status: "pending", calendarEventId: ev.id, details: d, updatedAt: new Date() }).where(eq(bookings.id, ref));
 
-    // E-mails. In Stripe test mode every e-mail goes to the store only, marked [TEST].
-    const store_ = s.contact.email, pre = d.test ? "[TEST] " : "";
+    // E-mails. In Stripe test mode every e-mail goes to the test mailbox only, marked [TEST].
+    const store_ = acct.mailbox, pre = d.test ? "[TEST] " : "";
     const att: Attachment[] = [];
     for (const [kind, label] of [["form", "Reservation Form"], ["quote", "Quote"]] as const) {
       const k = d.files?.[kind];
@@ -214,8 +216,7 @@ export async function findByCode(db: Db, store: Store, code: string) {
   return (await db.select().from(bookings).where(and(eq(bookings.storeId, store.id), eq(bookings.bookingCode, code))).limit(1))[0] as Row | undefined;
 }
 
-async function eventFor(store: Store, token: string, row: Row): Promise<CalEvent | null> {
-  const cal = store.settings.booking.calendarId;
+async function eventFor(store: Store, token: string, cal: string, row: Row): Promise<CalEvent | null> {
   if (row.calendarEventId) {
     try {
       const ev = await getEvent(token, cal, row.calendarEventId);
@@ -248,12 +249,12 @@ export async function staffView(db: Db, store: Store, code: string, k: string, k
   if (k !== (await linkKey(kind, code))) return { ok: false as const, msg: "This link is not valid." };
   const row = await findByCode(db, store, code);
   if (!row) return { ok: false as const, msg: "This booking was not found." };
-  const token = await googleAccessToken(db, store.id);
-  const ev = await eventFor(store, token, row);
+  const acct = await bookingAccount(db, store, !!(row.details as BookingDetails).test);
+  const ev = await eventFor(store, acct.token, acct.calendarId, row);
   if (!ev) return { ok: false as const, gone: true, msg: "This party is no longer on the calendar (it may already have been declined or removed). Nothing was sent." };
   const i = eventInfo(store, ev, row);
   const draft = kind === "confirm" ? confirmText(store.settings, i) : null;
-  return { ok: true as const, info: i, draft, row, ev };
+  return { ok: true as const, info: i, draft, row, ev, acct };
 }
 
 const who_ = (v: unknown) => String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -264,7 +265,7 @@ export async function confirmBooking(db: Db, store: Store, code: string, k: stri
   if (!who) return { ok: false, msg: "Please type your name first, so we know who confirmed this party." };
   const v = await staffView(db, store, code, k, "confirm");
   if (!v.ok) return { ok: false, msg: v.msg };
-  const { info: i, row, ev } = v;
+  const { info: i, row, ev, acct } = v;
   if (!i.pending) return { ok: true, msg: `Already confirmed (${i.title}). Nothing more was sent.` };
   if (i.over) return { ok: false, msg: "This time slot was already full (OVERBOOKED). Please call the customer instead of confirming." };
   if (!i.email) return { ok: false, msg: "No customer e-mail found on this event. Please confirm it by hand." };
@@ -272,13 +273,13 @@ export async function confirmBooking(db: Db, store: Store, code: string, k: stri
   const subj = String(subjIn || "").replace(/[\r\n]+/g, " ").trim() || em.subject;
   const body = String(bodyIn || "").replace(/\r/g, "").trim() || em.text;
   if (body.length > 6000 || subj.length > 300) return { ok: false, msg: "That e-mail is too long. Please shorten it." };
-  const token = await googleAccessToken(db, store.id), from = s.contact.email;
+  const token = acct.token, from = acct.mailbox;
   await sendMail(token, {
     from, fromName: s.contact.displayName, replyTo: from, to: d.test ? from : i.email, bcc: d.test ? undefined : from,
     subject: (d.test ? "[TEST] " : "") + subj + (d.test ? ` (would go to ${i.email})` : ""), text: body,
   });
   const ts = nowStamp(s.timeZone);
-  await patchEvent(token, s.booking.calendarId, ev.id, {
+  await patchEvent(token, acct.calendarId, ev.id, {
     summary: i.title.replace(/PENDING\s*/i, "").trim(), colorId: "10",
     description: `${ev.description ?? ""}\nCONFIRMED ${ts} (confirm link): e-mail sent to customer.\nConfirmed by: ${who}`,
   });
@@ -305,12 +306,12 @@ export async function declineBooking(db: Db, store: Store, code: string, k: stri
   if (!p.ok) return p;
   const v = await staffView(db, store, code, k, "decline");
   if (!v.ok) return { ok: false, msg: v.msg };
-  const { info: i, row, ev } = v, s = store.settings, d = row.details as BookingDetails;
+  const { info: i, row, ev, acct } = v, s = store.settings, d = row.details as BookingDetails;
   if (!i.email) return { ok: false, msg: "No customer e-mail found on this event. Nothing was changed. Please contact the customer by hand." };
   const subj = String(subjIn || "").replace(/[\r\n]+/g, " ").trim() || p.subj!;
   const body = String(bodyIn || "").replace(/\r/g, "").trim() || p.body!;
   if (body.length > 6000 || subj.length > 300) return { ok: false, msg: "That e-mail is too long. Please shorten it." };
-  const token = await googleAccessToken(db, store.id), from = s.contact.email, pre = d.test ? "[TEST] " : "";
+  const token = acct.token, from = acct.mailbox, pre = d.test ? "[TEST] " : "";
   await sendMail(token, { from, fromName: s.contact.displayName, replyTo: from, to: d.test ? from : i.email, subject: pre + subj + (d.test ? ` (would go to ${i.email})` : ""), text: body });
   const ts = nowStamp(s.timeZone);
   try {
@@ -319,8 +320,8 @@ export async function declineBooking(db: Db, store: Store, code: string, k: stri
       text: `Date/time NOT available e-mail sent by ${who} on ${ts} to ${i.email}. The calendar event was deleted.\n\n----- Copy of the e-mail sent to the customer -----\n\n${body}`,
     });
   } catch { /* the customer e-mail went out; the copy is a record only */ }
-  try { await patchEvent(token, s.booking.calendarId, ev.id, { description: `${ev.description ?? ""}\nNOT AVAILABLE ${ts}: e-mail sent to customer, event deleted.\nHandled by: ${who}` }); } catch { /* ignore */ }
-  await deleteEvent(token, s.booking.calendarId, ev.id);
+  try { await patchEvent(token, acct.calendarId, ev.id, { description: `${ev.description ?? ""}\nNOT AVAILABLE ${ts}: e-mail sent to customer, event deleted.\nHandled by: ${who}` }); } catch { /* ignore */ }
+  await deleteEvent(token, acct.calendarId, ev.id);
   d.declined_by = who; d.declined_at = ts;
   await db.update(bookings).set({ status: "declined", details: d, updatedAt: new Date() }).where(eq(bookings.id, row.id));
   return { ok: true, msg: `Done (sent by ${who}). The e-mail was sent to ${d.test ? from + " (test)" : i.email} and the calendar event was deleted (the slot is open again). If they ask for a refund, tell the manager.` };
@@ -328,8 +329,9 @@ export async function declineBooking(db: Db, store: Store, code: string, k: stri
 
 /** One day of the calendar for the staff pages (slot by slot). */
 export async function staffDay(db: Db, store: Store, ds: string, hiCode: string) {
-  const s = store.settings, token = await googleAccessToken(db, store.id);
-  const evs = await listEvents(token, s.booking.calendarId, zoned(ds, "00:00", s.timeZone), zoned(addDays(ds, 1), "00:00", s.timeZone));
+  const s = store.settings, row = await findByCode(db, store, hiCode);
+  const acct = await bookingAccount(db, store, !!(row?.details as BookingDetails | undefined)?.test);
+  const evs = await listEvents(acct.token, acct.calendarId, zoned(ds, "00:00", s.timeZone), zoned(addDays(ds, 1), "00:00", s.timeZone));
   const hiRe = new RegExp(`Booking ID: ${hiCode}(?![A-Za-z0-9])`);
   const card = (e: CalEvent) => {
     const t = e.summary ?? "";

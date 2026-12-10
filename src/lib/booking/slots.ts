@@ -34,9 +34,9 @@ export function bookingWindow(s: S) {
   return { today, first: addDays(today, s.booking.minDaysAhead + 1), last: addMonths(today, s.booking.maxMonthsAhead) };
 }
 
-export async function availability(s: S, token: string) {
+export async function availability(s: S, token: string, cal: string) {
   const w = bookingWindow(s);
-  const evs = await listEvents(token, s.booking.calendarId, zoned(w.first, "00:00", s.timeZone), zoned(addDays(w.last, 1), "00:00", s.timeZone));
+  const evs = await listEvents(token, cal, zoned(w.first, "00:00", s.timeZone), zoned(addDays(w.last, 1), "00:00", s.timeZone));
   const closed = closedDays(evs);
   const days: { date: string; slots: { id: string; open: boolean }[] }[] = [];
   for (let ds = w.first; ds <= w.last; ds = addDays(ds, 1)) {
@@ -51,8 +51,8 @@ export async function availability(s: S, token: string) {
 }
 
 /** Rooms used in one slot right now (0..rooms). */
-export async function slotUsed(s: S, token: string, ds: string, slot: string) {
-  const day = await listEvents(token, s.booking.calendarId, zoned(ds, "00:00", s.timeZone), zoned(addDays(ds, 1), "00:00", s.timeZone));
+export async function slotUsed(s: S, token: string, cal: string, ds: string, slot: string) {
+  const day = await listEvents(token, cal, zoned(ds, "00:00", s.timeZone), zoned(addDays(ds, 1), "00:00", s.timeZone));
   if (closedDays(day).has(ds)) return s.booking.roomsPerSlot;
   const r = slotRange(s, ds, slot);
   return roomsUsed(s, day, +r.start, +r.end);
@@ -69,9 +69,9 @@ export function bookingBase(s: S, ds: string, slot: string, child: string) {
 }
 
 /** Next free duplicate number, looking at the day's calendar and other IDs already handed out. */
-export async function uniqueBookingId(s: S, token: string, ds: string, slot: string, child: string, taken: string[] = []) {
+export async function uniqueBookingId(s: S, token: string, cal: string, ds: string, slot: string, child: string, taken: string[] = []) {
   const base = bookingBase(s, ds, slot, child);
-  const day = await listEvents(token, s.booking.calendarId, zoned(ds, "00:00", s.timeZone), zoned(addDays(ds, 1), "00:00", s.timeZone));
+  const day = await listEvents(token, cal, zoned(ds, "00:00", s.timeZone), zoned(addDays(ds, 1), "00:00", s.timeZone));
   const re = new RegExp(`${base}(\\d+)(?![\\w])`, "g");
   let max = 0;
   for (const t of [...day.map((e) => e.description ?? ""), ...taken]) {

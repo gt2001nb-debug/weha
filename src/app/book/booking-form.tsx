@@ -149,7 +149,7 @@ export default function BookingForm() {
           <img src={cfg.branding.logoUrl ?? "https://static.wixstatic.com/media/5683bb_58aec1d4799b4699a0c73582623a34e7~mv2.png/v1/fit/w_460,h_130,al_c,q_85/angelland-logo.png"} alt={cfg.name} width={230} height={65} style={{ maxWidth: "70%", height: "auto" }} />
         </div>
         <h1>{cfg.name.replace(/^Angel Land\s+/, "")} - Birthday Party <span>Reservation</span> Form</h1>
-        {cfg.test && <div className="test"><b>TEST MODE.</b> Payments use Stripe test cards (no real money). Every e-mail goes to the store only, and the calendar entry says TEST.</div>}
+        {cfg.test && <div className="test"><b>TEST MODE.</b> Payments use Stripe test cards (no real money). Everything goes to the test Google account (its calendar and e-mail), not the real party calendar or customers.</div>}
         <div className="paid">Pay your <b>{usd(b.depositCents)} deposit by credit or debit card</b>. A {b.cardFeePercent}% booking fee applies (<b>{usd(cfg.cardTotalCents)} total</b>). To avoid the fee, you can also book in person at {cfg.name} and pay the {usd(b.depositCents)} deposit in cash or by Zelle. After you fill in the form you will go to Stripe&apos;s secure payment page.</div>
         <div className="warn">Paying the deposit does <b>not</b> confirm your booking yet. Your booking stays <b>pending</b> until you receive our confirmation e-mail (within {b.confirmWithinHours} hours). Please do not send out invitations until then.</div>
 

@@ -71,6 +71,7 @@ const settings = StoreSettings.parse({
     nonRefundableText:
       "I understand that the deposit is non-refundable and serves solely to secure the date and time of the event.",
     sockPrice: "$3.49",
+    test: { account: "alwh@angellandstc.com", calendarId: "alwh@angellandstc.com" },
   },
 });
 

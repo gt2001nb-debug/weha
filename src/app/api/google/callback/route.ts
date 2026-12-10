@@ -10,8 +10,11 @@ const page = (msg: string, status = 200) =>
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const [storeId, ts, sig] = (url.searchParams.get("state") ?? "").split(".");
-  if (!storeId || !ts || sig !== (await sign(`${storeId}.${ts}`)) || Date.now() - Number(ts) > 15 * 60_000)
+  const parts = (url.searchParams.get("state") ?? "").split(".");
+  // Old form: store.ts.sig; new form: store.ts.provider.sig
+  const [storeId, ts] = parts, sig = parts[parts.length - 1];
+  const provider = parts.length === 4 ? parts[2] : "google";
+  if (!storeId || !ts || !["google", "google-test"].includes(provider) || sig !== (await sign(parts.slice(0, -1).join("."))) || Date.now() - Number(ts) > 15 * 60_000)
     return page("This link expired. Please start again.", 400);
   const code = url.searchParams.get("code");
   if (!code) return page(`Google did not connect (${url.searchParams.get("error") ?? "no code"}).`, 400);
@@ -23,12 +26,12 @@ export async function GET(request: Request) {
 
   const db = getDb();
   const store = (await db.select().from(stores).where(eq(stores.id, storeId)).limit(1))[0];
-  const expected = store?.settings.contact.email.toLowerCase();
+  const expected = (provider === "google-test" ? store?.settings.booking.test?.account : store?.settings.contact.email)?.toLowerCase();
   if (!account || account.toLowerCase() !== expected)
     return page(`Please sign in as <b>${expected}</b> (you used ${account ?? "an unknown account"}). Nothing was saved.`, 403);
 
-  const values = { storeId, provider: "google", account, scopes: t.scope ?? null, refreshToken: t.refresh_token, updatedAt: new Date() };
+  const values = { storeId, provider, account, scopes: t.scope ?? null, refreshToken: t.refresh_token, updatedAt: new Date() };
   await db.insert(storeConnections).values(values)
     .onConflictDoUpdate({ target: [storeConnections.storeId, storeConnections.provider], set: values });
-  return page(`Google connected${account ? ` as <b>${account}</b>` : ""}. You can close this page.`);
+  return page(`Google connected${account ? ` as <b>${account}</b>` : ""}${provider === "google-test" ? " (test account)" : ""}. You can close this page.`);
 }

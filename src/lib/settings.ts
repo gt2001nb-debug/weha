@@ -63,6 +63,9 @@ export const StoreSettings = z.object({
     schedule: z.array(z.string()),
     nonRefundableText: z.string(),
     sockPrice: z.string(),
+    // While Stripe runs on a test/sandbox key, everything uses this Google account
+    // (its calendar and Gmail) instead of the real store account.
+    test: z.object({ account: z.string(), calendarId: z.string() }).optional(),
   }),
 });
 export type StoreSettings = z.infer<typeof StoreSettings>;
