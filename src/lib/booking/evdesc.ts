@@ -43,7 +43,7 @@ export function renderBooking(store: Store, row: Row, links: Links, now = new Da
   const r = slotRange(s, row.partyDate, row.slotStart);
   const L: string[] = [];
   L.push(`<b>Booking ID: ${esc(row.bookingCode)}</b>`);
-  if (d.test) L.push("TEST booking (Stripe sandbox) - safe to delete");
+  if (d.test) L.push(d.pay ? "TEST booking (in-store test) - safe to delete" : "TEST booking (Stripe sandbox) - safe to delete");
   L.push("");
 
   // ---- PROGRESS: always 5 steps ----
