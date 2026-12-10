@@ -6,6 +6,8 @@ import type { Store } from "../store";
 import { sign } from "./admin";
 
 export const STAFF_COOKIE = "staff";
+const b64 = (t: string) => btoa(t).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]!);
+const unb64 = (t: string) => atob(t.replace(/-/g, "+").replace(/_/g, "/"));
 const DAYS = 180;
 
 export function staffAccounts(store: Store) {
@@ -15,7 +17,7 @@ export function staffAccounts(store: Store) {
 
 export async function staffCookie(store: Store, email: string) {
   const exp = Date.now() + DAYS * 864e5;
-  const v = `${store.id}.${exp}.${encodeURIComponent(email.toLowerCase())}`;
+  const v = `${store.id}.${exp}.${b64(email.toLowerCase())}`;
   return `${STAFF_COOKIE}=${v}.${await sign(`staff:${v}`)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
 }
 
@@ -27,6 +29,7 @@ export async function staffUser(request: Request, store: Store) {
   if (parts.length !== 4) return null;
   const [sid, exp, em, sig] = parts, v = `${sid}.${exp}.${em}`;
   if (sid !== store.id || Number(exp) < Date.now() || sig !== (await sign(`staff:${v}`))) return null;
-  const email = decodeURIComponent(em);
+  let email = "";
+  try { email = unb64(em); } catch { return null; }
   return staffAccounts(store).includes(email) ? email : null;
 }
