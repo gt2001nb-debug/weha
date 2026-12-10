@@ -20,7 +20,7 @@
     "DEFAULT_STORE": "weha",
     // Public id of the Google login client (not a secret; it appears in Google sign-in links).
     "GOOGLE_CLIENT_ID": "324793688407-e4ig50thj4aujm9piucf33d8cp3cs0le.apps.googleusercontent.com",
-    "JOB_HOSTS": "weha.summer-dust-930f.workers.dev"
+    "JOB_HOSTS": "westhartford.angellandstc.com"
   }
   // Secrets (set in the Cloudflare dashboard or `wrangler secret put`, never here):
   // GOOGLE_CLIENT_SECRET (required). Optional: JOB_SECRET (else derived from the Google secret).

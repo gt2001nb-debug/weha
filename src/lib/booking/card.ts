@@ -156,7 +156,7 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
     const r = slotRange(s, row.partyDate, row.slotStart);
     const title = `${d.test ? "TEST " : ""}${d.overbooked ? "OVERBOOKED " : ""}PENDING ${calTitle(s, d)}`;
     d.paid_at = ymd(new Date(), s.timeZone);
-    (d as BookingDetails & { layout?: number }).layout = 2;
+    (d as BookingDetails & { layout?: number }).layout = LAYOUT;
     await ensureGuestLinks(d, origin, row.bookingCode);
     const links = await linksFor(origin, row.bookingCode);
     const files = links.files;
@@ -227,7 +227,7 @@ export async function sweepCardBookings(db: Db, store: Store, origin: string) {
   return { checked: rows.length, finished, expired, ...drawn, remaining: 0 };
 }
 
-const LAYOUT = 2;
+const LAYOUT = 3; // bump to re-draw every event once (e.g. after a layout or link change)
 /**
  * Keeps calendar descriptions current: draws the new layout on events that still
  * have the old one, and ticks "Party day" once the party is over (runs hourly).
@@ -244,7 +244,7 @@ export async function redrawEvents(db: Db, store: Store, origin: string, limit =
     const over = slotRange(s, r.partyDate, r.slotStart).end.getTime() <= Date.now();
     if (d.layout === LAYOUT && (!over || d.day_ticked)) continue;
     const acct = await bookingAccount(db, store, !!d.test);
-    if (!d.guest_token) await ensureGuestLinks(d, origin, r.bookingCode);
+    await ensureGuestLinks(d, origin, r.bookingCode);
     const res = await refreshSafe(db, store, { ...r, details: d }, await linksFor(origin, r.bookingCode), acct);
     if ("why" in res && res.why && res.why !== "same" && res.why !== "no event") continue; // calendar problem: try next hour
     d.layout = LAYOUT;
