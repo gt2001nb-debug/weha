@@ -10,6 +10,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "weha", "database_id": "a30e9549-e1b8-4cf5-89f6-57abced8386d", "migrations_dir": "drizzle" }],
   // Files (theme pictures, booking PDFs): R2 bucket, used through the FILES binding.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "weha-files" }],
+  "observability": { "enabled": true },
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "DEFAULT_STORE": "weha",

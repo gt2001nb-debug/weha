@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db/client";
+import { jobRuns } from "@/lib/db/schema";
 import { storeForHost } from "@/lib/store";
 import { syncThemes } from "@/lib/jobs/sync-themes";
 import { isAdmin } from "@/lib/auth/admin";
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
   try {
     return Response.json(await syncThemes(db, store));
   } catch (e) {
+    await db.insert(jobRuns).values({ storeId: store.id, job: "sync-themes", status: "error", detail: { error: String(e) }, finishedAt: new Date() }).catch(() => {});
     return Response.json({ error: String(e) }, { status: 500 });
   }
 }
