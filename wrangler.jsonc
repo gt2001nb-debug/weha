@@ -6,8 +6,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "weha" }],
-  // Postgres (Neon) through Hyperdrive. Fill the id after `wrangler hyperdrive create`.
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID", "localConnectionString": "postgres://postgres:postgres@localhost:5432/weha" }],
+  // Database: Cloudflare D1. Fill database_id after creating the "weha" database.
+  "d1_databases": [{ "binding": "DB", "database_name": "weha", "database_id": "REPLACE_WITH_D1_ID", "migrations_dir": "drizzle" }],
   "triggers": { "crons": ["30 9 * * *"] },
   "vars": {
     "DEFAULT_STORE": "weha",

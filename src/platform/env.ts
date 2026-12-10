@@ -1,3 +1,4 @@
+import type { D1Database } from "@cloudflare/workers-types";
 // The ONLY place that knows which host we run on.
 // On Cloudflare, secrets and bindings come from the Worker env; anywhere else
 // (Vercel, Node, local dev) they come from process.env. Nothing else in the
@@ -5,7 +6,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export type AppEnv = {
-  DATABASE_URL: string; // Postgres connection string (Hyperdrive on Cloudflare)
+  DB?: D1Database; // Cloudflare D1 binding
   DEFAULT_STORE?: string; // store slug used when the hostname is unknown (dev/test)
   JOB_SECRET?: string; // shared secret for /api/jobs/* (scheduler calls)
   // S3-compatible object storage (R2, S3, Supabase Storage...)
@@ -20,8 +21,6 @@ export type AppEnv = {
   GOOGLE_REFRESH_TOKEN?: string;
 };
 
-type HyperdriveLike = { connectionString: string };
-
 export function getEnv(): AppEnv {
   let cf: Record<string, unknown> = {};
   try {
@@ -31,9 +30,8 @@ export function getEnv(): AppEnv {
   }
   const pick = (k: string) =>
     (typeof cf[k] === "string" ? (cf[k] as string) : undefined) ?? process.env[k];
-  const hyper = cf.HYPERDRIVE as HyperdriveLike | undefined;
   return {
-    DATABASE_URL: hyper?.connectionString ?? pick("DATABASE_URL") ?? "",
+    DB: cf.DB as D1Database | undefined,
     DEFAULT_STORE: pick("DEFAULT_STORE"),
     JOB_SECRET: pick("JOB_SECRET"),
     S3_ENDPOINT: pick("S3_ENDPOINT"),

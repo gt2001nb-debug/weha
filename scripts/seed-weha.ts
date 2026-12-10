@@ -1,9 +1,6 @@
-// Creates/updates the West Hartford store and its settings. Run:
-//   DATABASE_URL=... npx tsx scripts/seed-weha.ts
-// Values come from the current WeHa setup (Dec 2026). Edit here or, later, in the settings page.
-import postgres from "postgres";
-import { drizzle } from "drizzle-orm/postgres-js";
-import { stores, storeHosts } from "../src/lib/db/schema";
+// Prints SQL that creates/updates the West Hartford store and its settings.
+//   npm run db:seed:local   (local D1)    npm run db:seed:remote   (live D1)
+// Values come from the current WeHa setup (Dec 2026). Edit here or, later, in a settings page.
 import { StoreSettings } from "../src/lib/settings";
 
 const settings = StoreSettings.parse({
@@ -44,19 +41,16 @@ const settings = StoreSettings.parse({
   },
 });
 
-const hosts = (process.env.WEHA_HOSTS ?? "westhartford.angellandstc.com,localhost").split(",");
+const hosts = (process.env.WEHA_HOSTS ?? "westhartford.angellandstc.com,localhost").split(",").map((h) => h.trim());
+const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
+const now = Math.floor(Date.now() / 1000);
+const json = JSON.stringify(settings);
 
-async function main() {
-  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
-  const db = drizzle(sql);
-  const [s] = await db
-    .insert(stores)
-    .values({ slug: "weha", name: "Angel Land West Hartford", settings })
-    .onConflictDoUpdate({ target: stores.slug, set: { settings, updatedAt: new Date() } })
-    .returning();
-  for (const h of hosts)
-    await db.insert(storeHosts).values({ hostname: h.trim(), storeId: s.id }).onConflictDoNothing();
-  console.log("store", s.id, "hosts", hosts.join(", "));
-  await sql.end();
-}
-main().catch((e) => { console.error(e); process.exit(1); });
+const sql = [
+  `INSERT INTO stores (id, slug, name, settings, created_at, updated_at) VALUES (${q(crypto.randomUUID())}, 'weha', 'Angel Land West Hartford', ${q(json)}, ${now}, ${now})`,
+  `  ON CONFLICT(slug) DO UPDATE SET settings = excluded.settings, updated_at = excluded.updated_at;`,
+  ...hosts.map(
+    (h) => `INSERT OR IGNORE INTO store_hosts (hostname, store_id) SELECT ${q(h)}, id FROM stores WHERE slug = 'weha';`,
+  ),
+].join("\n");
+process.stdout.write(sql + "\n");

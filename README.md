@@ -6,7 +6,7 @@ replacement has run cleanly.
 
 ## Stack (portable by design)
 - **Next.js + TypeScript**: runs on Cloudflare (OpenNext adapter) today; Vercel or Node later with no code change.
-- **Postgres** (Neon) with **Drizzle**: `src/lib/db/schema.ts`, migrations in `drizzle/`.
+- **Cloudflare D1** (SQLite) with **Drizzle**: `src/lib/db/schema.ts`, migrations in `drizzle/`. Tom chose D1 over Postgres on 2026-12-10 (no second account). Moving later = change `src/lib/db/client.ts` and the column helpers.
 - **Files**: any S3-compatible storage (Cloudflare R2 now) via `src/lib/storage.ts`.
 - **Jobs**: plain `POST /api/jobs/*` endpoints with a `Bearer JOB_SECRET`; any scheduler can call them.
 - **Host-specific code** lives only in `src/platform/env.ts` and `cloudflare/worker.ts`.
@@ -20,10 +20,10 @@ Built for Cloudflare's free plan: pages are pre-built, server routes do little C
 
 ## Commands
 ```
-npm run dev                 # local (needs .env.local, see .env.example)
+npm run dev                 # local (uses local D1 via wrangler)
 npm run db:generate         # new migration after schema changes
-npm run db:migrate          # apply migrations (DATABASE_URL)
-npm run db:seed             # create/update the WeHa store
+npm run db:migrate:local    # apply migrations to local D1 (db:migrate:remote for live)
+npm run db:seed:local       # create/update the WeHa store (db:seed:remote for live)
 npm run cf:preview          # build for Cloudflare and run locally
 npm run cf:deploy           # deploy to Cloudflare
 ```
