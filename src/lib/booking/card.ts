@@ -74,7 +74,7 @@ export async function startCardBooking(db: Db, store: Store, input: unknown, ori
   const when = `${partyWhen(details)} ${slotLabel(s, f.party_time)}`;
   const sess = await stripe<CheckoutSession>("POST", "checkout/sessions", {
     mode: "payment",
-    "payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card", // card + Apple Pay + Google Pay (no bank, Klarna or Link)
     client_reference_id: id,
     "metadata[booking_id]": code,
     "metadata[party]": `${when} - ${f.child_name}`,
