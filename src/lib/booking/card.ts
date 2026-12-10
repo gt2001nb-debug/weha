@@ -154,7 +154,7 @@ export async function finishCardBooking(db: Db, store: Store, sessionId: string,
     d.overbooked = (await slotUsed(s, token, acct.calendarId, row.partyDate, row.slotStart)) >= s.booking.roomsPerSlot;
 
     const r = slotRange(s, row.partyDate, row.slotStart);
-    const title = `${d.test ? "TEST " : ""}${d.overbooked ? "OVERBOOKED " : ""}PENDING ${calTitle(s, d)}`;
+    const title = `${s.storeCode}: ${d.test ? "TEST " : ""}${d.overbooked ? "OVERBOOKED " : ""}PENDING ${calTitle(s, d)}`;
     d.paid_at = ymd(new Date(), s.timeZone);
     (d as BookingDetails & { layout?: number }).layout = LAYOUT;
     await ensureGuestLinks(d, origin, row.bookingCode);
@@ -227,7 +227,7 @@ export async function sweepCardBookings(db: Db, store: Store, origin: string) {
   return { checked: rows.length, finished, expired, ...drawn, remaining: 0 };
 }
 
-const LAYOUT = 3; // bump to re-draw every event once (e.g. after a layout or link change)
+const LAYOUT = 4; // bump to re-draw every event once (e.g. after a layout or link change)
 /**
  * Keeps calendar descriptions current: draws the new layout on events that still
  * have the old one, and ticks "Party day" once the party is over (runs hourly).
@@ -245,7 +245,15 @@ export async function redrawEvents(db: Db, store: Store, origin: string, limit =
     if (d.layout === LAYOUT && (!over || d.day_ticked)) continue;
     const acct = await bookingAccount(db, store, !!d.test);
     await ensureGuestLinks(d, origin, r.bookingCode);
-    const res = await refreshSafe(db, store, { ...r, details: d }, await linksFor(origin, r.bookingCode), acct);
+    let ev: CalEvent | null = null;
+    if (r.calendarEventId) {
+      try {
+        ev = await getEvent(acct.token, acct.calendarId, r.calendarEventId);
+        const pre = `${s.storeCode}: `;
+        if (ev.summary && !ev.summary.startsWith(pre)) ev = await patchEvent(acct.token, acct.calendarId, ev.id, { summary: pre + ev.summary });
+      } catch { ev = null; }
+    }
+    const res = await refreshSafe(db, store, { ...r, details: d }, await linksFor(origin, r.bookingCode), acct, ev);
     if ("why" in res && res.why && res.why !== "same" && res.why !== "no event") continue; // calendar problem: try next hour
     d.layout = LAYOUT;
     if (over) d.day_ticked = true;
@@ -285,9 +293,9 @@ export function eventInfo(store: Store, ev: CalEvent, row: Row) {
   const hm = (x: Date) => x.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).replace(" ", "").toLowerCase();
   const desc = ev.description ?? "";
   const em = /E-mail:\s*([^\s<]+@[^\s<]+)/i.exec(desc), pa = /Parent:\s*([^\n<]*)/i.exec(desc);
-  const clean = t.replace(/^\s*TEST\s+/i, "").replace(/OVERBOOKED\s+/i, "").replace(/PENDING\s*/i, "").trim();
+  const clean = t.replace(/^\s*[A-Z]{3,5}:\s*/, "").replace(/^\s*TEST\s+/i, "").replace(/OVERBOOKED\s+/i, "").replace(/PENDING\s*/i, "").trim();
   return {
-    pending: /PENDING/i.test(t), over: /OVERBOOKED/i.test(t), test: /^\s*TEST\b/i.test(t), title: t, clean,
+    pending: /PENDING/i.test(t), over: /OVERBOOKED/i.test(t), test: /^\s*([A-Z]{3,5}:\s*)?TEST\b/i.test(t), title: t, clean,
     email: d.email || em?.[1] || "", parent: d.parent_name || pa?.[1].trim() || "", child: d.child_name,
     kids: String(row.kids), pkg: pkgName(s, row.packageCode),
     when: `${longDate(ymd(st, tz))}, ${hm(st)} - ${hm(en)}`,
