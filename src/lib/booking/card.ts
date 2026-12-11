@@ -227,7 +227,7 @@ export async function sweepCardBookings(db: Db, store: Store, origin: string) {
   return { checked: rows.length, finished, expired, ...drawn, remaining: 0 };
 }
 
-const LAYOUT = 4; // bump to re-draw every event once (e.g. after a layout or link change)
+const LAYOUT = 5; // bump to re-draw every event once (e.g. after a layout or link change)
 /**
  * Keeps calendar descriptions current: draws the new layout on events that still
  * have the old one, and ticks "Party day" once the party is over (runs hourly).

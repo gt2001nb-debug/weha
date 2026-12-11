@@ -55,5 +55,10 @@ export type BookingDetails = Omit<BookingForm, "signature_png" | "signature2_png
   guest_link?: string;
   staff_print_link?: string;
   day_ticked?: boolean;
+  /** Guest list steps, kept current by the hourly progress job (progress.ts). */
+  letter_sent?: boolean;
+  letter_sent_on?: string; // YYYY-MM-DD
+  guest_submitted?: boolean;
+  submitted_on?: string; // YYYY-MM-DD
   log?: string[];
 };

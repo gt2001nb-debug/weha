@@ -104,3 +104,15 @@ export const evdescBackup = sqliteTable("evdesc_backup", {
   original: text("original").notNull(),
   savedAt: ts("saved_at").notNull().$defaultFn(now),
 }, (t) => [uniqueIndex("evdesc_backup_event").on(t.calendarId, t.eventId)]);
+
+// The day each PROGRESS step happened for a calendar event (stage = letter |
+// submitted | confirmed), so the date shown in the event never changes or gets
+// lost once it is known. Filled by the hourly progress job (and a one-off backfill).
+export const progressDates = sqliteTable("progress_dates", {
+  calendarId: text("calendar_id").notNull(),
+  eventId: text("event_id").notNull(),
+  stage: text("stage").notNull(),
+  day: text("day").notNull(), // YYYY-MM-DD, store time zone
+  source: text("source").notNull(), // gmail | sheet | seen | text
+  savedAt: ts("saved_at").notNull().$defaultFn(now),
+}, (t) => [uniqueIndex("progress_dates_event_stage").on(t.calendarId, t.eventId, t.stage)]);
