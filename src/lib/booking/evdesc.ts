@@ -14,6 +14,7 @@ import { quote, money } from "./quote";
 import { pkgName, esc } from "./emails";
 import { addDays, ymd } from "./time";
 import { slotRange } from "./slots";
+import { guestState, letterLine, submittedLine } from "./progress-lines";
 
 type Row = typeof bookings.$inferSelect;
 export const SEP = "──────────";
@@ -21,8 +22,6 @@ const KEEP_NOTE = "(anything staff type below this line is kept)";
 
 const md = (ds: string) => `${Number(ds.slice(5, 7))}/${Number(ds.slice(8, 10))}`;
 const a = (url: string, label: string) => `<a href="${esc(url)}">${esc(label)}</a>`;
-const hourLabel = (t: Date, tz: string) =>
-  t.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).replace(":00", "");
 
 export type Links = { confirm: string; decline: string; files: string; form?: string; quote?: string };
 
@@ -69,10 +68,9 @@ export function renderBooking(store: Store, row: Row, links: Links, now = new Da
     L.push(`○ Confirm: ${a(links.confirm, "Confirm")} · ${a(links.decline, "Not available")}`);
   }
   if (!declined) {
-    const letter = addDays(row.partyDate, -14), due = addDays(row.partyDate, -7);
-    const close = new Date(r.start.getTime() - 48 * 3600_000);
-    L.push(`○ Guest list letter (goes out about ${md(letter)})`);
-    L.push(`○ Guest list submitted (due ${md(due)}, link closes ${md(ymd(close, tz))} ${hourLabel(close, tz)})`);
+    const g = guestState(r.start, tz, now);
+    L.push(letterLine(!!d.letter_sent, d.letter_sent_on, g));
+    L.push(submittedLine(!!d.guest_submitted, d.submitted_on, g));
     L.push(r.end.getTime() <= now.getTime() ? `✓ ${md(row.partyDate)} Party day` : `○ Party day ${md(row.partyDate)}`);
   }
   L.push("");

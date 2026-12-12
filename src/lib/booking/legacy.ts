@@ -12,9 +12,10 @@
 // - PENDING events are never touched (the old Confirm page reads their Parent/E-mail lines).
 import type { Store } from "../store";
 import type { CalEvent } from "../google/calendar";
-import { addDays, ymd } from "./time";
+import { ymd } from "./time";
 import { esc } from "./emails";
 import { SEP } from "./evdesc";
+import { guestState, letterLine, submittedLine } from "./progress-lines";
 
 const KEEP_NOTE = "(anything staff type below this line is kept)";
 const md = (ds: string) => `${Number(ds.slice(5, 7))}/${Number(ds.slice(8, 10))}`;
@@ -90,8 +91,6 @@ export function renderLegacy(store: Store, ev: CalEvent, L: Legacy, now = new Da
   if (/PENDING/i.test(title) || !ev.start.dateTime) return null;
   const st = new Date(ev.start.dateTime), en = new Date(ev.end.dateTime ?? ev.start.dateTime);
   const day = ymd(st, tz), made = ymd(new Date(ev.created ?? st), tz);
-  const close = new Date(st.getTime() - 48 * 3600_000), closed = close.getTime() <= now.getTime();
-  const hm = close.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).replace(":00", "");
   const color = ev.colorId ?? "";
   const sent = color === "6" || color === "5" || L.submitted;
   const submitted = color === "5" || L.submitted;
@@ -104,11 +103,11 @@ export function renderLegacy(store: Store, ev: CalEvent, L: Legacy, now = new Da
   );
   out.push(L.confirmedBy ? `✓ Confirmed by ${esc(L.confirmedBy)}`
     : L.kind === "store_cash" || L.kind === "store_zelle" ? `✓ ${md(made)} Confirmed in store`
-      : L.kind === "typed" ? "✓ Confirmed (typed on the calendar)" : "✓ Confirmed");
-  out.push(sent ? "✓ Guest list letter sent" : closed ? "○ Guest list letter not sent (link closed)" : `○ Guest list letter (goes out about ${md(addDays(day, -14))})`);
-  out.push(submitted ? "✓ Guest list submitted"
-    : closed ? `○ Guest list not submitted (link closed ${md(ymd(close, tz))} ${hm})`
-      : `○ Guest list submitted (due ${md(addDays(day, -7))}, link closes ${md(ymd(close, tz))} ${hm})`);
+      : L.kind === "typed" ? `✓ ${md(made)} Confirmed (typed on the calendar)` : "✓ Confirmed");
+  // Letter / submitted dates are added by the hourly progress job (progress.ts).
+  const g = guestState(st, tz, now);
+  out.push(letterLine(sent, undefined, g));
+  out.push(submittedLine(submitted, undefined, g));
   out.push(en.getTime() <= now.getTime() ? `✓ ${md(day)} Party day` : `○ Party day ${md(day)}`);
   out.push("");
   if (L.kind !== "typed" && (L.parent || L.phone || L.email || L.theme)) {
