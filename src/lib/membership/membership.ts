@@ -99,7 +99,9 @@ const Signup = z.object({
 });
 
 export async function startSignup(store: Store, input: unknown, origin: string) {
-  const m = membershipOf(store), f = Signup.parse(input);
+  const m = membershipOf(store);
+  if (m.appUrl) throw bad("The pass is sold only in the parents' app", "closed");
+  const f = Signup.parse(input);
   if (f.website) throw bad("spam");
   if (f.children.length > m.maxChildren) throw bad(`Up to ${m.maxChildren} children per sign-up`);
   const [price, tax] = await Promise.all([priceId(store), taxRateId(store)]);

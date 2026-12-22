@@ -14,6 +14,7 @@
 .mb .sum .t { font-weight: 700; border-top: 1px solid #ece6d4; margin-top: 4px; padding-top: 8px; }
 .mb .agree { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 15px; }
 .mb .agree input { width: 22px; height: 22px; flex: none; margin: 0; }
+.mb .app { display: block; box-sizing: border-box; text-decoration: none; }
 .mb .hp { position: absolute; left: -9999px; }
 .mb .qr { display: block; width: min(300px, 80vw); height: auto; margin: 12px auto; border-radius: 12px; background: #fff; }
 .mb .pass { text-align: center; background: #fff; border-radius: 16px; padding: 18px; border: 1px solid #ece6d4; }

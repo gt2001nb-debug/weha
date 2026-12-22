@@ -67,6 +67,16 @@ export default function Signup() {
     setErr(bad.length ? bad.join("\n") : r.error === "closed" ? "Sign-up is not open yet." : `Something went wrong. Please try again or call ${cfg!.contact.phone}.${r.detail ? `\n(Test detail: ${r.detail})` : ""}`);
   }
 
+  if (m.appUrl) return (<>
+    <header className="hdr"><h1>Membership</h1><p>{cfg.contact.displayName}</p></header>
+    <main className="bk mb"><div className="in" style={{ textAlign: "center" }}>
+      <h2>Memberships are in our app</h2>
+      <p>Buy a membership, show your card at the front desk and manage it, all on your phone.</p>
+      <a className="send app" href={m.appUrl}>Get the app</a>
+      <p className="note">Questions? Call {cfg.contact.phone}.</p>
+    </div></main>
+  </>);
+
   if (pay) return (<>
     <header className="hdr"><h1>{m.name}</h1><p>{cfg.contact.displayName}</p></header>
     <main className="bk mb"><div className="in">
