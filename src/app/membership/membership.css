@@ -21,6 +21,8 @@
 .mb .state.past_due { background: #8a5a00; } .mb .state.inactive { background: #b00020; }
 .mb :focus-visible { outline: 3px solid #3d5a99; outline-offset: 2px; }
 
+.mb .card-form { min-height: 420px; background: #fff; border-radius: 12px; overflow: hidden; }
+
 /* Front desk */
 .desk .in { max-width: 860px; }
 .desk .scan { display: flex; gap: 8px; }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { money } from "@/lib/booking/quote";
 import { passPrice } from "@/lib/membership/status";
 import { getConfig, post, type Config } from "./shared";
@@ -9,14 +9,48 @@ const FIELD: Record<string, string> = {
   children: "Please enter each child's name.", agree: "Please tick the box to agree to the recurring charge.",
 };
 
+type StripeJs = (key: string) => { createEmbeddedCheckoutPage(o: { fetchClientSecret: () => Promise<string> }): Promise<{ mount(el: HTMLElement): void; destroy(): void }> };
+type Pay = { clientSecret: string; publishableKey: string };
+
+// Stripe requires its script to come from its own address, never bundled.
+let script: Promise<StripeJs> | null = null;
+const loadStripe = () => (script ??= new Promise<StripeJs>((ok, no) => {
+  const s = document.createElement("script");
+  s.src = "https://js.stripe.com/endive/stripe.js"; // keep in step with EMBED_VERSION
+  s.onload = () => ok((window as unknown as { Stripe: StripeJs }).Stripe);
+  s.onerror = () => { script = null; s.remove(); no(new Error("stripe.js")); };
+  document.head.append(s);
+}));
+
+/** Stripe's card form, inside our page. The card number goes straight to Stripe. */
+function CardForm({ pay, onFail }: { pay: Pay; onFail: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let gone = false, form: { destroy(): void } | null = null;
+    loadStripe()
+      .then((S) => (gone ? null : S(pay.publishableKey).createEmbeddedCheckoutPage({ fetchClientSecret: async () => pay.clientSecret })))
+      .then((f) => {
+        if (!f) return;
+        if (gone || !box.current) return f.destroy();
+        form = f;
+        f.mount(box.current);
+      })
+      .catch(() => { if (!gone) onFail(); });
+    return () => { gone = true; form?.destroy(); };
+  }, [pay, onFail]);
+  return <div ref={box} className="card-form" />;
+}
+
 export default function Signup() {
   const [cfg, setCfg] = useState<Config | null>(null);
   const [f, setF] = useState({ parent_name: "", email: "", phone: "", agree: false, website: "" });
   const [kids, setKids] = useState([""]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pay, setPay] = useState<Pay | null>(null);
+  const cardFailed = useCallback(() => { setPay(null); setErr("The card form couldn't open. Please try again."); }, []);
 
-  useEffect(() => { getConfig().then(setCfg).catch(() => setErr("The page couldn't load. Please refresh.")); }, []);
+  useEffect(() => { getConfig("customer").then(setCfg).catch(() => setErr("The page couldn't load. Please refresh.")); }, []);
   if (!cfg) return <main className="msg" role="status">{err || "Loading…"}</main>;
 
   const m = cfg.membership, every = m.interval, one = passPrice(m, 1), p = passPrice(m, kids.length);
@@ -28,9 +62,19 @@ export default function Signup() {
     const r = await post("/api/membership/start", { ...f, children: kids }).catch(() => ({ error: "server" }));
     if (r.url) { location.href = r.url; return; }
     setBusy(false);
+    if (r.clientSecret) { setPay(r); scrollTo(0, 0); return; }
     const bad = [...new Set(((r.fields ?? []) as string[]).map((x) => FIELD[x.split(".")[0]]).filter(Boolean))];
     setErr(bad.length ? bad.join("\n") : r.error === "closed" ? "Sign-up is not open yet." : `Something went wrong. Please try again or call ${cfg!.contact.phone}.${r.detail ? `\n(Test detail: ${r.detail})` : ""}`);
   }
+
+  if (pay) return (<>
+    <header className="hdr"><h1>{m.name}</h1><p>{cfg.contact.displayName}</p></header>
+    <main className="bk mb"><div className="in">
+      {cfg.test && <div className="test"><b>TEST MODE.</b> No real money. Use a Stripe test card, never a real one.</div>}
+      <p><button type="button" className="plain" onClick={() => setPay(null)}>Back to my details</button></p>
+      <CardForm pay={pay} onFail={cardFailed} />
+    </div></main>
+  </>);
 
   return (<>
     <header className="hdr"><h1>{m.name}</h1><p>{cfg.contact.displayName}</p></header>

@@ -19,7 +19,7 @@ export default function PassCheck() {
   const turn = useRef(0); // ignores a slow answer once a newer scan has started
 
   useEffect(() => {
-    getConfig().then((c) => setTest(c.test)).catch(() => {});
+    getConfig("staff").then((c) => setTest(c.test)).catch(() => {});
     fetch("/api/staff/me").then((r) => r.json()).then((j) => setLogin(!j.user)).catch(() => {});
   }, []);
   useEffect(() => {

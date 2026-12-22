@@ -23,6 +23,7 @@ export type AppEnv = {
   // Stripe secret key (sk_test_... while testing). Webhook secret is optional.
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_PUBLISHABLE_KEY?: string; // public; lets Stripe's card form open inside our page
 };
 
 export function getEnv(): AppEnv {
@@ -49,5 +50,6 @@ export function getEnv(): AppEnv {
     GOOGLE_REFRESH_TOKEN: pick("GOOGLE_REFRESH_TOKEN"),
     STRIPE_SECRET_KEY: pick("STRIPE_SECRET_KEY"),
     STRIPE_WEBHOOK_SECRET: pick("STRIPE_WEBHOOK_SECRET"),
+    STRIPE_PUBLISHABLE_KEY: pick("STRIPE_PUBLISHABLE_KEY"),
   };
 }

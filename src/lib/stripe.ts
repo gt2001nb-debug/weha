@@ -8,12 +8,23 @@ export function stripeKey() {
 }
 export const stripeTestMode = () => /^(sk|rk)_test_/.test(getEnv().STRIPE_SECRET_KEY ?? "");
 
-export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params?: Record<string, string>, idempotencyKey?: string): Promise<T> {
-  const init: RequestInit = { method, headers: { authorization: `Bearer ${stripeKey()}` } };
-  if (idempotencyKey) (init.headers as Record<string, string>)["idempotency-key"] = idempotencyKey;
+/** The publishable key, only when it is the same mode (test or live) as the secret key. */
+export function stripePublishableKey() {
+  const k = getEnv().STRIPE_PUBLISHABLE_KEY ?? "";
+  return k.startsWith(stripeTestMode() ? "pk_test_" : "pk_live_") ? k : null;
+}
+
+/** Extra headers: `idempotencyKey` for safe repeats, `version` to pin a Stripe API version. */
+type Opts = { idempotencyKey?: string; version?: string };
+
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params?: Record<string, string>, opts: Opts = {}): Promise<T> {
+  const headers: Record<string, string> = { authorization: `Bearer ${stripeKey()}` };
+  if (opts.idempotencyKey) headers["idempotency-key"] = opts.idempotencyKey;
+  if (opts.version) headers["stripe-version"] = opts.version;
+  const init: RequestInit = { method, headers };
   if (params) {
     init.body = new URLSearchParams(params);
-    (init.headers as Record<string, string>)["content-type"] = "application/x-www-form-urlencoded";
+    headers["content-type"] = "application/x-www-form-urlencoded";
   }
   const res = await fetch(`https://api.stripe.com/v1/${path}`, init);
   const j = (await res.json()) as T & { error?: { message?: string } };

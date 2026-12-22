@@ -12,7 +12,7 @@ export default function PassPage() {
   useEffect(() => {
     let stop = false;
     async function load() {
-      getConfig().then((c) => !stop && setCfg(c)).catch(() => {});
+      getConfig("customer").then((c) => !stop && setCfg(c)).catch(() => {});
       let q = new URLSearchParams(location.search);
       const sid = q.get("session_id");
       if (sid) {

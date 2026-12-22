@@ -6,8 +6,8 @@ import { stripeTestMode } from "@/lib/stripe";
 export async function GET(request: Request) {
   const { store } = await ctx(request);
   if (!store) return fail("unknown store", 404);
-  const { contact, branding, timeZone, membership } = store.settings;
+  const { contact, branding, timeZone, sites, membership } = store.settings;
   let open = true;
   try { membershipOf(store); } catch { open = false; }
-  return Response.json({ ok: true, open, contact, branding, timeZone, membership, test: stripeTestMode() }, { headers: { "cache-control": "public, max-age=60" } });
+  return Response.json({ ok: true, open, contact, branding, timeZone, sites, membership, test: stripeTestMode() }, { headers: { "cache-control": "public, max-age=60" } });
 }

@@ -6,7 +6,7 @@ import type { Db } from "../db/client";
 import { passEvents } from "../db/schema";
 import type { Store } from "../store";
 import { sign } from "../auth/admin";
-import { stripe, stripeTestMode, type CheckoutSession } from "../stripe";
+import { stripe, stripePublishableKey, stripeTestMode, type CheckoutSession } from "../stripe";
 import { bookingAccount } from "../booking/account";
 import { sendMail } from "../google/gmail";
 import { money } from "../booking/quote";
@@ -52,7 +52,7 @@ async function priceId(store: Store) {
   const p = await stripe<{ id: string }>("POST", "prices", {
     currency: "usd", unit_amount: String(m.priceCents), "recurring[interval]": m.interval, tax_behavior: "exclusive",
     lookup_key: key, "product_data[name]": `${m.name} (per child) - ${store.settings.contact.displayName}`,
-  }, key);
+  }, { idempotencyKey: key });
   return p.id;
 }
 
@@ -65,7 +65,7 @@ async function taxRateId(store: Store) {
   const t = await stripe<{ id: string }>("POST", "tax_rates", {
     display_name: "Sales tax", percentage: String(m.taxPercent), inclusive: "false", country: "US", state: "CT", jurisdiction: "US - CT",
     "metadata[membership]": store.slug,
-  }, `${store.slug}_pass_tax_${m.taxPercent}`);
+  }, { idempotencyKey: `${store.slug}_pass_tax_${m.taxPercent}` });
   return t.id;
 }
 
@@ -80,11 +80,15 @@ async function portalConfigId(store: Store) {
     "features[subscription_cancel][enabled]": "true",
     "features[subscription_cancel][mode]": "at_period_end",
     "metadata[membership]": store.slug,
-  }, `${store.slug}_pass_portal`);
+  }, { idempotencyKey: `${store.slug}_pass_portal` });
   return c.id;
 }
 
 // ---------- 1. Sign up ----------
+// The card form inside our page needs matching versions of the API and of Stripe.js
+// (js.stripe.com/endive, loaded in signup.tsx). Change both together.
+const EMBED_VERSION = "2026-12-16.endive";
+
 const Signup = z.object({
   parent_name: z.string().trim().min(2).max(100),
   email: z.string().trim().toLowerCase().pipe(z.email()),
@@ -103,7 +107,8 @@ export async function startSignup(store: Store, input: unknown, origin: string) 
     membership: store.slug, parent: f.parent_name, email: f.email, phone: f.phone, children: f.children.join(", "),
     agreed_at: new Date().toISOString(),
   };
-  const sess = await stripe<CheckoutSession>("POST", "checkout/sessions", {
+  const pk = stripePublishableKey(), back = `${origin}/membership/pass?session_id={CHECKOUT_SESSION_ID}`;
+  const sess = await stripe<CheckoutSession & { client_secret?: string }>("POST", "checkout/sessions", {
     mode: "subscription",
     "allowed_payment_method_types[0]": "card", // card + Apple Pay + Google Pay, like the booking page
     customer_email: f.email,
@@ -114,10 +119,9 @@ export async function startSignup(store: Store, input: unknown, origin: string) 
     "subscription_data[description]": `${m.name}: ${meta.children}`,
     ...Object.fromEntries(Object.entries(meta).map(([k, v]) => [`subscription_data[metadata][${k}]`, v])),
     "metadata[membership]": store.slug,
-    success_url: `${origin}/membership/pass?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/membership`,
-  });
-  return { url: sess.url };
+    ...(pk ? { ui_mode: "embedded_page", return_url: back } : { success_url: back, cancel_url: `${origin}/membership` }),
+  }, pk ? { version: EMBED_VERSION } : {});
+  return pk ? { clientSecret: sess.client_secret, publishableKey: pk } : { url: sess.url };
 }
 
 // ---------- 2. Paid: give the pass and e-mail it once. Safe to call many times. ----------

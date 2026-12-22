@@ -74,6 +74,7 @@ const settings = StoreSettings.parse({
     sockPrice: "$3.49",
     test: { account: "alwh@angellandstc.com", calendarId: "alwh@angellandstc.com" },
   },
+  sites: { customer: "westhartford.angellandstc.com", staff: "alwh.angellandstc.com" },
   membership: {
     name: "Monthly Pass",
     priceCents: 3999,

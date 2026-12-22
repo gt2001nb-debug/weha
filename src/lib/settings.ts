@@ -68,6 +68,8 @@ export const StoreSettings = z.object({
     // (its calendar and Gmail) instead of the real store account.
     test: z.object({ account: z.string(), calendarId: z.string() }).optional(),
   }),
+  // Web addresses: customer pages on one, staff pages on the other. Left out = no split.
+  sites: z.object({ customer: z.string(), staff: z.string() }).optional(),
   // Recurring membership pass (Stripe subscription). Left out = the store has no pass.
   membership: z.object({
     name: z.string(),

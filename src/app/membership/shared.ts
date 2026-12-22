@@ -3,6 +3,7 @@ import type { PassState } from "@/lib/membership/status";
 
 export type Config = {
   open: boolean; test: boolean; timeZone: string; contact: StoreSettings["contact"]; branding: StoreSettings["branding"];
+  sites: StoreSettings["sites"];
   membership: NonNullable<StoreSettings["membership"]>;
 };
 export type Pass = {
@@ -10,8 +11,11 @@ export type Pass = {
   state: PassState; letIn: boolean; until: number | null; test?: boolean; canManage?: boolean;
 };
 
-export async function getConfig(): Promise<Config> {
+/** Loads the page's settings. `side` = who the page is for; opened on the other address, it moves to the right one. */
+export async function getConfig(side: "customer" | "staff"): Promise<Config> {
   const c = (await (await fetch("/api/membership/config")).json()) as Config;
+  const other = c.sites?.[side === "staff" ? "customer" : "staff"];
+  if (c.sites && location.hostname === other) location.replace(`https://${c.sites[side]}${location.pathname}${location.search}`);
   const s = document.documentElement.style, k = c.branding.colors;
   s.setProperty("--c-primary", k.primary); s.setProperty("--c-text", k.text); s.setProperty("--c-header", k.header); s.setProperty("--c-bg", k.background);
   return c;
