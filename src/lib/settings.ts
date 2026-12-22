@@ -68,5 +68,21 @@ export const StoreSettings = z.object({
     // (its calendar and Gmail) instead of the real store account.
     test: z.object({ account: z.string(), calendarId: z.string() }).optional(),
   }),
+  // Web addresses: customer pages on one, staff pages on the other. Left out = no split.
+  sites: z.object({ customer: z.string(), staff: z.string() }).optional(),
+  // Recurring membership pass (Stripe subscription). Left out = the store has no pass.
+  membership: z.object({
+    name: z.string(),
+    priceCents: z.number().int().positive(), // per child, before tax
+    // How often Stripe charges. Switching affects new sign-ups only; people who
+    // already joined keep the interval they signed up with.
+    interval: z.enum(["day", "week", "month", "year"]),
+    taxPercent: z.number().min(0),
+    adultsPerChild: z.number().int().min(0),
+    maxChildren: z.number().int().min(1),
+    graceDays: z.number().int().min(0), // still let in this many days after a failed renewal
+    // false = sign-up only works on a Stripe test/sandbox key, never a live one.
+    allowLive: z.boolean(),
+  }).optional(),
 });
 export type StoreSettings = z.infer<typeof StoreSettings>;

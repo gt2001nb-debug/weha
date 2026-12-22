@@ -74,9 +74,20 @@ const settings = StoreSettings.parse({
     sockPrice: "$3.49",
     test: { account: "alwh@angellandstc.com", calendarId: "alwh@angellandstc.com" },
   },
+  sites: { customer: "westhartford.angellandstc.com", staff: "alwh.angellandstc.com" },
+  membership: {
+    name: "Monthly Pass",
+    priceCents: 3999,
+    interval: "day", // TESTING: charged every day. Change to "month" for the real pass.
+    taxPercent: 6.35,
+    adultsPerChild: 2,
+    maxChildren: 10,
+    graceDays: 3,
+    allowLive: false,
+  },
 });
 
-const hosts = (process.env.WEHA_HOSTS ?? "westhartford.angellandstc.com,weha.summer-dust-930f.workers.dev,localhost").split(",").map((h) => h.trim());
+const hosts = (process.env.WEHA_HOSTS ?? "westhartford.angellandstc.com,alwh.angellandstc.com,weha.summer-dust-930f.workers.dev,localhost").split(",").map((h) => h.trim());
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const now = Math.floor(Date.now() / 1000);
 const json = JSON.stringify(settings);
