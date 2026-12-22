@@ -15,7 +15,11 @@
   // westhartford.angellandstc.com = Cloudflare for SaaS custom hostname on zone apexfunpark.com
   // (Wix DNS: CNAME westhartford -> weha.apexfunpark.com). Keep workers.dev for testing.
   "workers_dev": true,
-  "routes": [{ "pattern": "westhartford.angellandstc.com/*", "zone_name": "apexfunpark.com" }],
+  // alwh.angellandstc.com is set up the same way (membership pages).
+  "routes": [
+    { "pattern": "westhartford.angellandstc.com/*", "zone_name": "apexfunpark.com" },
+    { "pattern": "alwh.angellandstc.com/*", "zone_name": "apexfunpark.com" }
+  ],
   "vars": {
     "DEFAULT_STORE": "weha",
     // Public id of the Google login client (not a secret; it appears in Google sign-in links).

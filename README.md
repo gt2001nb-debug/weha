@@ -17,7 +17,7 @@ Built for Cloudflare's free plan: pages are pre-built, server routes do little C
 ## What's built
 - Step 1 foundation: schema, store settings, WeHa seed.
 - Step 2 Party Themes gallery: `/themes` (pictures synced nightly from the store's Drive folder to storage).
-- Membership pass (TEST): `/membership` sign-up (Stripe Checkout subscription), `/membership/pass` QR page with a manage/cancel link, `/staff/membership` desk check and list of passes. Stripe is the source of truth. Price, tax and how often it charges (`interval`: day while testing, month later) are under `membership` in `scripts/seed-weha.ts`. It refuses a live Stripe key until `allowLive` is true.
+- Membership pass (TEST), at alwh.angellandstc.com: `/membership` sign-up (Stripe Checkout subscription), `/membership/pass` QR page with a manage/cancel link, `/staff/membership` desk check and list of passes. Stripe is the source of truth. Price, tax and how often it charges (`interval`: day while testing, month later) are under `membership` in `scripts/seed-weha.ts`. It refuses a live Stripe key until `allowLive` is true.
 
 ## Commands
 ```
