@@ -83,6 +83,9 @@ export const StoreSettings = z.object({
     graceDays: z.number().int().min(0), // still let in this many days after a failed renewal
     // false = sign-up only works on a Stripe test/sandbox key, never a live one.
     allowLive: z.boolean(),
+    // Set = the pass is sold only in the parents' app at this address: /membership sends
+    // people there and new sign-ups are refused here. Existing passes keep working.
+    appUrl: z.url().optional(),
   }).optional(),
 });
 export type StoreSettings = z.infer<typeof StoreSettings>;

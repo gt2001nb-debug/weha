@@ -84,6 +84,7 @@ const settings = StoreSettings.parse({
     maxChildren: 10,
     graceDays: 3,
     allowLive: false,
+    appUrl: "https://alwh.playbaseusa.com/app", // sold only in the parents' app (Tom, 12/22)
   },
 });
 
