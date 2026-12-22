@@ -8,8 +8,9 @@ export function stripeKey() {
 }
 export const stripeTestMode = () => /^(sk|rk)_test_/.test(getEnv().STRIPE_SECRET_KEY ?? "");
 
-export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params?: Record<string, string>): Promise<T> {
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params?: Record<string, string>, idempotencyKey?: string): Promise<T> {
   const init: RequestInit = { method, headers: { authorization: `Bearer ${stripeKey()}` } };
+  if (idempotencyKey) (init.headers as Record<string, string>)["idempotency-key"] = idempotencyKey;
   if (params) {
     init.body = new URLSearchParams(params);
     (init.headers as Record<string, string>)["content-type"] = "application/x-www-form-urlencoded";

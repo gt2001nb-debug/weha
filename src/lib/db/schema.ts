@@ -83,6 +83,19 @@ export const jobRuns = sqliteTable("job_runs", {
   finishedAt: ts("finished_at"),
 });
 
+// Membership pass activity. Who has paid is never stored here: Stripe is asked each
+// time. kind = "scan" (a check-in at the desk) or "mail" (pass e-mail sent, once per pass).
+export const passEvents = sqliteTable("pass_events", {
+  id: id(),
+  storeId: text("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+  subscriptionId: text("subscription_id").notNull(),
+  kind: text("kind").notNull(),
+  day: text("day").notNull(), // YYYY-MM-DD, store time zone
+  result: text("result"), // scan: active | ending | past_due
+  staff: text("staff"), // signed-in staff account
+  createdAt: ts("created_at").notNull().$defaultFn(now),
+}, (t) => [index("pass_events_sub_day").on(t.storeId, t.subscriptionId, t.day)]);
+
 // Per-store connections to outside accounts (e.g. the Google refresh token for weha@),
 // saved by the app itself after the owner clicks "Allow", so nobody copies tokens by hand.
 export const storeConnections = sqliteTable("store_connections", {

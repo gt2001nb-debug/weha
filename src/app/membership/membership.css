@@ -1,0 +1,35 @@
+/* Membership sign-up, pass and staff check. Form fields come from book.css (.bk). */
+.mb { background: var(--c-bg); min-height: 0; color: var(--c-text); }
+.mb .in { max-width: 560px; }
+.mb h2 { font-family: var(--f-heading); font-weight: 600; font-size: 20px; border: 0; padding: 0; margin: 26px 0 6px; }
+.mb .price { text-align: center; margin: 8px 0 4px; }
+.mb .price b { font-family: var(--f-heading); font-weight: 700; font-size: 52px; line-height: 1.1; }
+.mb .price span { display: block; font-size: 16px; }
+.mb .gets { list-style: none; margin: 14px 0; padding: 0; }
+.mb .gets li { padding: 9px 0; border-top: 1px solid #ece6d4; }
+.mb .kid { display: flex; gap: 8px; margin: 8px 0; }
+.mb .plain { background: #fff; border: 1px solid #b9c6dd; border-radius: 8px; color: var(--c-text); padding: 11px 14px; font: inherit; font-size: 15px; cursor: pointer; }
+.mb .sum { background: #fff; border-radius: 12px; padding: 12px 16px; margin: 20px 0 12px; border: 1px solid #ece6d4; }
+.mb .sum div { display: flex; justify-content: space-between; padding: 4px 0; }
+.mb .sum .t { font-weight: 700; border-top: 1px solid #ece6d4; margin-top: 4px; padding-top: 8px; }
+.mb .agree { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 15px; }
+.mb .agree input { width: 22px; height: 22px; flex: none; margin: 0; }
+.mb .hp { position: absolute; left: -9999px; }
+.mb .qr { display: block; width: min(300px, 80vw); height: auto; margin: 12px auto; border-radius: 12px; background: #fff; }
+.mb .pass { text-align: center; background: #fff; border-radius: 16px; padding: 18px; border: 1px solid #ece6d4; }
+.mb .state { display: inline-block; padding: 5px 16px; border-radius: 20px; color: #fff; font-weight: 700; background: #1f7a3d; }
+.mb .state.past_due { background: #8a5a00; } .mb .state.inactive { background: #b00020; }
+.mb :focus-visible { outline: 3px solid #3d5a99; outline-offset: 2px; }
+
+/* Front desk */
+.desk .in { max-width: 860px; }
+.desk .scan { display: flex; gap: 8px; }
+.desk .scan input { font-size: 20px; }
+.desk .ans { border-radius: 16px; padding: 24px; margin: 16px 0; text-align: center; color: #fff; font-size: 20px; }
+.desk .ans b { display: block; font-family: var(--f-heading); font-size: 44px; line-height: 1.15; }
+.desk .ans .kids { font-size: 28px; font-weight: 700; margin: 8px 0; }
+.desk .green { background: #1f7a3d; } .desk .red { background: #b00020; } .desk .yellow { background: #ffd84d; color: #31306d; }
+.desk .row2 { background: #fff; border: 1px solid #ece6d4; border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.desk .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.desk table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
+.desk td, .desk th { text-align: left; padding: 6px 4px; border-top: 1px solid #ece6d4; }
