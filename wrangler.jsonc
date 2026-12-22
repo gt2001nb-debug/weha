@@ -26,7 +26,7 @@
     "GOOGLE_CLIENT_ID": "324793688407-e4ig50thj4aujm9piucf33d8cp3cs0le.apps.googleusercontent.com",
     // Stripe publishable key (public by design; must be the same mode as STRIPE_SECRET_KEY).
     // Empty = sign-up uses Stripe's own checkout page instead of the form inside our page.
-    "STRIPE_PUBLISHABLE_KEY": "",
+    "STRIPE_PUBLISHABLE_KEY": "pk_test_51UYJSvHMJn7QOgJKbdlU324cauT3B2CCnVgqlLdczBhZTC6TAWaLs35KQ4ZXexFuuJVV8Bb7OJl11jaHEQTk29PZ00XKVTnnrG",
     "JOB_HOSTS": "westhartford.angellandstc.com"
   }
   // Secrets (set in the Cloudflare dashboard or `wrangler secret put`, never here):
