@@ -81,3 +81,8 @@ export function nowParts(tz: string) {
   const p = parts(t, tz);
   return { ...p, ds: ymd(t, tz) };
 }
+
+/** Calendar days from today (in the store's zone) to "YYYY-MM-DD". */
+export function daysUntil(ds: string, tz: string, now = Date.now()) {
+  return Math.round((Date.parse(ds) - Date.parse(ymd(now, tz))) / 86400000);
+}

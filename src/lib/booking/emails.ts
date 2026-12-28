@@ -2,7 +2,7 @@
 import type { StoreSettings } from "../settings";
 import type { BookingDetails } from "./types";
 import { quote, money } from "./quote";
-import { usDate } from "./time";
+import { usDate, daysUntil } from "./time";
 
 type S = StoreSettings;
 export const esc = (v: unknown) =>
@@ -60,15 +60,17 @@ export function staffNew(s: S, d: BookingDetails, links: { confirm: string; decl
   };
 }
 
-export function confirmText(s: S, i: { child: string; when: string; pkg: string; parent: string }) {
+/** Parties under 14 days away get their own steps 1 and 2 (the usual 14-day and 7-day dates have passed). */
+export function confirmText(s: S, i: { child: string; when: string; date: string; pkg: string; parent: string }) {
   const c = s.contact;
+  const soon = daysUntil(i.date, s.timeZone) < 14;
   const subject = `CONFIRMED - ${i.child}'s birthday party at ${c.displayName} (${i.when})`;
   const text = `Hi ${first(i.parent)},\n\n` +
     `Great news! ${i.child}'s birthday party at ${c.displayName} is confirmed. We have received your ${money(s.booking.depositCents).replace(/\.00$/, "")} deposit, so you can now send out your invitations.\n\n` +
     "YOUR PARTY\n" + `- Birthday child: ${i.child}\n` + `- Date and time: ${i.when}\n` + `- Package: ${i.pkg}\n\n` +
     "WHAT TO EXPECT NEXT\n" +
-    "1. About 14 days before the party: we will email you a private guest list link. Use it to tell us who is coming and to answer a few quick questions (socks, pizza, balloon arch colors). We will also send a waiver link for your guests to fill out before they arrive.\n" +
-    "2. 7 days before the party: your guest list is due.\n" +
+    (soon ? "1. In the next day or two: we" : "1. About 14 days before the party: we") + " will email you a private guest list link. Use it to tell us who is coming and to answer a few quick questions (socks, pizza, balloon arch colors). We will also send a waiver link for your guests to fill out before they arrive.\n" +
+    (soon ? "2. As soon as you get the link: please submit your guest list. Your party is coming up soon, so we need it right away.\n" : "2. 7 days before the party: your guest list is due.\n") +
     "3. 48 hours before the party: the guest list link closes. Once you submit your list, it is locked.\n" +
     "4. On the day of the party: the remaining balance shown on your quote is due.\n\n" +
     "GOOD TO KNOW\n" + `- All kids need grippy socks. We sell them for ${s.booking.sockPrice} a pair. Adults need at least regular socks.\n\n` +
