@@ -420,6 +420,7 @@ export default function BookingForm({ staff = false }: { staff?: boolean }) {
           <label className="chk" style={{ color: isBasic ? "#888" : undefined }}>
             <input type="checkbox" disabled={isBasic} checked={themeLater} onChange={(e) => setThemeLater(e.target.checked)} /> Pick theme later
           </label>
+          {!staff && <p className="note">Themes need 3 weeks&apos; notice. If your party is sooner than that, please e-mail <b>{c.email}</b> or call <b>{c.phone}</b> to check your theme before you book.</p>}
 
           <h2>Add-ons</h2>
           <p className="note">Both packages include <b>{b.includedPizzas} cheese pizzas</b>. Add extra items now, or tick <b>Add later</b> to skip.</p>
