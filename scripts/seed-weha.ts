@@ -29,7 +29,7 @@ const settings = StoreSettings.parse({
     slots: ["10:00", "12:30", "15:00", "17:30"],
     partyLengthMinutes: 120,
     roomsPerSlot: 3,
-    minDaysAhead: 10,
+    minDaysAhead: 5,
     maxMonthsAhead: 6,
     depositCents: 20000,
     cardFeePercent: 5,
